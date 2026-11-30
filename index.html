@@ -811,7 +811,12 @@ function canvaGuide(blocked){
   <div class="actions"><a class="btn primary" style="text-decoration:none" href="https://www.canva.com/" target="_blank" rel="noopener">${blocked?'เปิด Canva':'เปิด Canva อีกครั้ง'}</a><button class="btn" id="cgX">ปิด</button></div></div></div>`;
   $('#cgX').onclick=()=>L.innerHTML='';$('#cg').onclick=e=>{if(e.target.id==='cg')L.innerHTML=''};
 }
-async function run(btn,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='กำลังสร้างไฟล์...';try{await fn()}catch(e){console.error(e);toast('สร้างไฟล์ไม่สำเร็จ: '+(e.message||e))}btn.disabled=false;btn.textContent=t}
+let _prog=()=>{};
+async function run(btn,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='กำลังสร้างไฟล์...';_prog=m=>{btn.textContent=m};try{await fn()}catch(e){console.error(e);toast('สร้างไฟล์ไม่สำเร็จ: '+(e.message||e))}_prog=()=>{};btn.disabled=false;btn.textContent=t}
+/* โหลดรูปหลายรูปพร้อมกัน (ทีละ 8) แทนทีละรูป */
+async function prefetchPhotos(ids,label){const out=new Map(),q=[...new Set(ids)];let done=0;const tot=q.length;if(!tot)return out;_prog((label||'กำลังโหลดรูป')+' 0/'+tot);
+  const worker=async()=>{while(q.length){const id=q.shift();try{const b=await ph('get',id);if(b)out.set(id,b)}catch(e){}done++;_prog((label||'กำลังโหลดรูป')+' '+done+'/'+tot)}};
+  await Promise.all(Array.from({length:Math.min(8,tot)},worker));return out}
 
 function showExt(){
   const d=document.createElement('div');d.setAttribute('role','dialog');
@@ -977,6 +982,7 @@ async function makePptx(){
     d.addShape(X.ShapeType.rect,{x:0,y:H-.12,w:W,h:.12,fill:{color:RED},line:{color:RED}});
     d.addText(title,{x:.8,y:1.8,w:8.4,h:1,fontFace:FONT,fontSize:40,bold:true,color:'FFFFFF',margin:0});
     d.addText(sub,{x:.8,y:2.85,w:8.4,h:.5,fontFace:FONT,fontSize:16,color:'E6E8FF',margin:0})};
+  const PH=await prefetchPhotos(rs.flatMap(r=>r.photos||[]));_prog('กำลังจัดสไลด์...');
   for(const [gname,gfn,gcol] of [['IPD',r=>isIPD(r.unit),IPD],['OPD',r=>!isIPD(r.unit),OPD]]){
     const gr=rs.filter(gfn).filter(r=>r.photos&&r.photos.length);if(!gr.length)continue;
     divider('รูปประกอบ · '+gname,gname==='IPD'?'หอผู้ป่วยใน (M4)':'ผู้ป่วยนอก (M1 · M2 · ปกส.)',gcol);
@@ -984,7 +990,7 @@ async function makePptx(){
       const er=gr.filter(r=>r.etype===e.k).sort((a,b)=>(a.sub||'').localeCompare(b.sub||'')||a.d.localeCompare(b.d));if(!er.length)continue;
       const bySub={};er.forEach(r=>(bySub[r.sub||'-']=bySub[r.sub||'-']||[]).push(r));
       for(const [sub,sr] of Object.entries(bySub)){
-      const items=[];for(const r of sr)for(const id of r.photos){const b=await ph('get',id);if(b)items.push({b,r})}
+      const items=[];for(const r of sr)for(const id of r.photos){const b=PH.get(id);if(b)items.push({b,r})}
       if(!items.length)continue;
       const PER=6,pages=Math.ceil(items.length/PER);
       for(let pg=0;pg<pages;pg++){
