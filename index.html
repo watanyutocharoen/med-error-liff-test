@@ -797,22 +797,20 @@ function viewMonth(){
   bindDemo();$('#selR').onchange=e=>{RM=e.target.value;viewMonth()};
   $('#gDoc').onclick=()=>run($('#gDoc'),makeDocx);$('#gPpt').onclick=()=>run($('#gPpt'),makePptx);$('#gCanva').onclick=()=>{
     const inLine=liffOK&&liff.isInClient();
-    let w=null;if(!inLine){try{w=window.open('https://www.canva.com/','_blank')}catch(e){}}
-    run($('#gCanva'),async()=>{await makePptx();
-      if(inLine){try{liff.openWindow({url:'https://www.canva.com/',external:true})}catch(e){}}
-      canvaGuide(!inLine&&!w)});
+    run($('#gCanva'),async()=>{await makePptx();canvaGuide(inLine)});
   };$('#gXls').onclick=()=>run($('#gXls'),makeXlsx);
 }
 
-function canvaGuide(blocked){
+function canvaGuide(blocked){ /* blocked=true: เปิดในแอป LINE */
   const L=$('#layer');const nm='Med error '+fmtMonth(RM)+'.pptx';
   L.innerHTML=`<div class="modal" id="cg"><div class="box" role="dialog" aria-label="นำเข้า Canva"><h2>นำสไลด์เข้า Canva</h2>
   <ol style="padding-left:20px;line-height:1.9;margin:8px 0 14px">
-   <li>ไฟล์ <b>${esc(nm)}</b> ดาวน์โหลดลงเครื่องแล้ว</li>
+   <li>ไฟล์ <b>${esc(nm)}</b> ดาวน์โหลดลงเครื่องแล้ว · กดปุ่ม <b>เปิด Canva</b> ด้านล่าง</li>
    <li>ในหน้า Canva กด <b>อัปโหลด</b> หรือ <b>สร้างดีไซน์ → นำเข้าไฟล์</b> แล้วเลือกไฟล์นี้ (บนคอมลากไฟล์ไปวางได้)</li>
    <li>Canva จะแปลงเป็นงานนำเสนอ แก้ข้อความ รูป สี ต่อได้เลย</li></ol>
-  <div class="actions"><a class="btn primary" style="text-decoration:none" href="https://www.canva.com/" target="_blank" rel="noopener">${blocked?'เปิด Canva':'เปิด Canva อีกครั้ง'}</a><button class="btn" id="cgX">ปิด</button></div></div></div>`;
-  $('#cgX').onclick=()=>L.innerHTML='';$('#cg').onclick=e=>{if(e.target.id==='cg')L.innerHTML=''};
+  <div class="actions"><a class="btn primary" id="cgGo" style="text-decoration:none;background:#7D2AE8;border-color:#7D2AE8" href="https://www.canva.com/" target="_blank" rel="noopener">เปิด Canva</a><button class="btn" id="cgX">ปิด</button></div></div></div>`;
+  $('#cgX').onclick=()=>L.innerHTML='';
+  if(blocked)$('#cgGo').onclick=e=>{e.preventDefault();try{liff.openWindow({url:'https://www.canva.com/',external:true})}catch(_){location.href='https://www.canva.com/'}};$('#cg').onclick=e=>{if(e.target.id==='cg')L.innerHTML=''};
 }
 let _prog=()=>{};
 async function run(btn,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='กำลังสร้างไฟล์...';_prog=m=>{btn.textContent=m};try{await fn()}catch(e){console.error(e);toast('สร้างไฟล์ไม่สำเร็จ: '+(e.message||e))}_prog=()=>{};btn.disabled=false;btn.textContent=t}
@@ -995,7 +993,8 @@ async function makePptx(){
     s.addText(String(pageNo),{x:W-.6,y:H-.26,w:.35,h:.2,fontFace:FONT,fontSize:7,color:MUTED,align:'right',margin:0});
   };
   /* เลือกขนาดตัวอักษรให้ข้อความทั้งหมดพอดีกล่อง (ไม่ตัดทิ้ง) */
-  const fitFont=(t,w,h,mx,mn)=>{const L=String(t).length;for(let f=mx;f>=mn;f-=.5){const cpl=Math.max(8,Math.floor(w*72/(f*.5)));const lines=String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length/cpl)),0);if(lines*f*1.3/72<=h)return f}return mn};
+  const needH=(t,w,f)=>{const cpl=Math.max(6,Math.floor(w*72/(f*.56)));return String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length*1.08/cpl)),0)*f*1.42/72/.94};
+  const fitFont=(t,w,h,mx,mn)=>{for(let f=mx;f>=mn;f-=.5){const cpl=Math.max(6,Math.floor(w*72/(f*.56)));const lines=String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length*1.08/cpl)),0);if(lines*f*1.42/72<=h*.94)return f}return mn};
   const whoLine=r=>r.etype==='pres'?(r.doctor?'แพทย์: '+r.doctor:'แพทย์: -'):(r.etype==='trans'||r.etype==='admin')?('แผนก: '+(r.ward||'-')):'';
   for(const [gname,gfn,gcol] of [['IPD',r=>isIPD(r.unit),IPD],['OPD',r=>!isIPD(r.unit),OPD]]){
     const gr=rs.filter(gfn).filter(r=>r.photos&&r.photos.length);if(!gr.length)continue;
@@ -1013,20 +1012,24 @@ async function makePptx(){
         const chunk=items.slice(pg*PER,pg*PER+PER),n=chunk.length,big=n<=3,cols=big?n:3,rows=big?1:2,gx=.12,gy=.1;
         const AX=.25,AY=.66,AW=W-.5,AH=H-AY-.3;
         const cw=big?Math.min(n===1?6.2:4.65,(AW-gx*(cols-1))/cols):(AW-gx*2)/3,chh=big?AH:(AH-gy)/2;
-        const capH=big?1.15:.8,ih=chh-capH-.08,x0=AX+(AW-(cw*cols+gx*(cols-1)))/2;
+        const capH=big?1.3:.95,x0=AX+(AW-(cw*cols+gx*(cols-1)))/2;
         for(let i=0;i<n;i++){
           const {b,r}=chunk[i],cx=x0+(i%cols)*(cw+gx),cy=AY+Math.floor(i/cols)*(chh+gy),pd=.04;
+          const det=[(r.detail||'').trim(),r.fix?'การแก้ไข: '+r.fix.trim():''].filter(Boolean).join('\n')||'—';
+          const hfx=big?9:7,headH=hfx*1.5/72*(whoLine(r)?2:1)+.07,minF=big?8:6.5;
+          const ih=Math.max(chh*.42,Math.min(chh-capH-.08,chh-pd-headH-needH(det,cw-.16,minF)-.06));
           sl.addShape(X.ShapeType.roundRect,{x:cx,y:cy,w:cw,h:chh,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.04});
           sl.addShape(X.ShapeType.rect,{x:cx+pd,y:cy+pd,w:cw-pd*2,h:ih,fill:{color:SOFT},line:{color:SOFT}});
           const [iw,ihh]=await dims(b),k=Math.min((cw-pd*2)/iw,ih/ihh),w=iw*k,h=ihh*k;
           sl.addImage({data:await toData(b),x:cx+pd+(cw-pd*2-w)/2,y:cy+pd+(ih-h)/2,w,h});
           const tx=cx+.08,tw=cw-.16;let ty=cy+pd+ih+.05;
-          const head=[{text:' '+r.unit+' ',options:{bold:true,color:'FFFFFF',highlight:isIPD(r.unit)?IPD:OPD}},{text:'  '+fmtDate(r.d)+(r.hn?'  ·  HN '+r.hn:''),options:{color:MUTED}}];
-          const who=whoLine(r);if(who)head.push({text:'  ·  '+who,options:{bold:true,color:TC[e.k]}});
-          const hf=big?9:7;sl.addText(head,{x:tx,y:ty,w:tw,h:hf*1.45/72,fontFace:FONT,fontSize:hf,margin:0,fit:'shrink'});ty+=hf*1.45/72+.03;
-          const det=[(r.detail||'').trim(),r.fix?'การแก้ไข: '+r.fix.trim():''].filter(Boolean).join('\n')||'—';
+          const hf=big?9:7,lh=hf*1.5/72;
+          sl.addText([{text:' '+r.unit+' ',options:{bold:true,color:'FFFFFF',highlight:isIPD(r.unit)?IPD:OPD}},{text:'  '+fmtDate(r.d)+(r.hn?'  ·  HN '+r.hn:''),options:{color:MUTED}}],{x:tx,y:ty,w:tw,h:lh,fontFace:FONT,fontSize:hf,margin:0,valign:'top'});ty+=lh;
+          const who=whoLine(r);
+          if(who){const wf=fitFont(who,tw,lh,hf,5.5);sl.addText(who,{x:tx,y:ty,w:tw,h:lh,fontFace:FONT,fontSize:wf,bold:true,color:TC[e.k],margin:0,valign:'top'});ty+=lh}
+          ty+=.02;
           const bh=cy+chh-ty-.05,bf=fitFont(det,tw,bh,big?11:8.5,5.5);
-          sl.addText(det,{x:tx,y:ty,w:tw,h:bh,fontFace:FONT,fontSize:bf,color:'3A3F5C',margin:0,valign:'top',lineSpacingMultiple:1.05});
+          sl.addText(det,{x:tx,y:ty,w:tw,h:bh,fontFace:FONT,fontSize:bf,color:'3A3F5C',margin:0,valign:'top'});
         }
       }
       }
