@@ -253,8 +253,8 @@ const ETYPES=[
  {k:'pres',code:'PE',en:'Prescribing error',th:'แพทย์',fields:['sub','hn','doctor','detail','fix','reporter','photos']},
  {k:'pre',code:'PD',en:'Pre-dispensing error',th:'ผู้ช่วยเภสัชกร / เภสัชกร',fields:['sub','detail','actor','catcher','reporter','photos']},
  {k:'disp',code:'DE',en:'Dispensing error',th:'เภสัชกร',fields:['sub','hn','detail','fix','level!','actor','reporter','photos']},
- {k:'trans',code:'TE',en:'Transcribing error',th:'พยาบาล',fields:['sub','hn','detail','reporter','photos']},
- {k:'admin',code:'AE',en:'Administration error',th:'พยาบาล',fields:['sub','hn','detail','reporter','photos']},
+ {k:'trans',code:'TE',en:'Transcribing error',th:'พยาบาล',fields:['sub','hn','ward','detail','reporter','photos']},
+ {k:'admin',code:'AE',en:'Administration error',th:'พยาบาล',fields:['sub','hn','ward','detail','reporter','photos']},
 ];
 const ET=Object.fromEntries(ETYPES.map(e=>[e.k,e]));
 const LEVELS=[['A','เหตุการณ์เสี่ยง ยังไม่เกิด error'],['B','เกิด error แต่ไม่ถึงผู้ป่วย'],['C','ถึงผู้ป่วย ไม่เกิดอันตราย'],['D','ถึงผู้ป่วย ต้องเฝ้าระวังเป็นพิเศษ'],['E','อันตรายชั่วคราว ต้องรักษา'],['F','ต้องรักษาตัวใน รพ./นานขึ้น'],['G','พิการถาวร'],['H','ต้องช่วยชีวิต'],['I','เสียชีวิต']];
@@ -294,8 +294,8 @@ function drawSubs(){const box=$('#subBox');if(!box)return;
   const gt=$('#gTabs');if(gt)gt.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;F.sg=b.dataset.g;drawSubs()};
   $('#cSub').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;F.sub=b.dataset.v;drawSubs()};
 }
-const FIELD_COLS={sub:[['ชนิดความผิดพลาด','sub']],hn:[['HN','hn']],doctor:[['แพทย์ผู้สั่งยา','doctor']],actor:[['ผู้กระทำ Error','actor'],['ตำแหน่ง','actorRole']],catcher:[['ผู้ที่ดักได้','catcher'],['ตำแหน่งผู้ดัก','catcherRole']],detail:[['รายละเอียด','detail']],fix:[['การแก้ไข','fix']],level:[['ระดับความเสี่ยง','level']],reporter:[['ผู้รายงาน','reporter'],['ตำแหน่งผู้รายงาน','reporterRole']],photos:[['รูป','photos']]};
-const FIELD_ORDER=['sub','hn','doctor','actor','catcher','detail','fix','level','reporter','photos'];
+const FIELD_COLS={sub:[['ชนิดความผิดพลาด','sub']],hn:[['HN','hn']],ward:[['แผนกที่เกิด error','ward']],doctor:[['แพทย์ผู้สั่งยา','doctor']],actor:[['ผู้กระทำ Error','actor'],['ตำแหน่ง','actorRole']],catcher:[['ผู้ที่ดักได้','catcher'],['ตำแหน่งผู้ดัก','catcherRole']],detail:[['รายละเอียด','detail']],fix:[['การแก้ไข','fix']],level:[['ระดับความเสี่ยง','level']],reporter:[['ผู้รายงาน','reporter'],['ตำแหน่งผู้รายงาน','reporterRole']],photos:[['รูป','photos']]};
+const FIELD_ORDER=['sub','hn','ward','doctor','actor','catcher','detail','fix','level','reporter','photos'];
 function tabSchema(){const o={};ETYPES.forEach(e=>{const fs=e.fields.map(f=>f.replace('!',''));let c=[['วันที่','d'],['หน่วย','unit']];FIELD_ORDER.filter(f=>fs.includes(f)).forEach(f=>{c=c.concat(FIELD_COLS[f])});o[e.k]=c});return o}
 async function syncSchema(){if(!REMOTE)return;try{const cols=tabSchema();const t=JSON.stringify(cols);let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;await api('schema',{cols,hash:String(h)})}catch(e){}}
 const subKey=(et,unit)=>unit==='M4'?et:et+'_o';
@@ -485,7 +485,7 @@ function drawDyn(){
   const host=$('#dyn');if(!F.etype){host.innerHTML='<p class="hint" style="margin-top:18px">เลือกประเภท error เพื่อเริ่มกรอก</p>';return}
   const et=ET[F.etype],fs=et.fields;let h=(F.editId?'<div class="card" style="background:#fff4e5;border:1px solid #f0b866;padding:10px 12px;margin:12px 0">✏️ กำลังแก้ไขรายงานที่บันทึกไว้ <button type="button" class="btn ghost sm" id="cancelEdit">ยกเลิกการแก้ไข</button></div>':'')+'<div class="step"><span class="n">3</span>รายละเอียด</div>';
   fs.forEach(f=>{const mark=h.length;const need=f.endsWith('!');const k=f.replace('!','');
-    if(k==='ward')h+=`<label class="f" for="fWard">Ward <span class="req">*</span></label><input type="text" id="fWard" value="${esc(F.ward)}" placeholder="เช่น 4A">`;
+    if(k==='ward')h+=`<label class="f" for="fWard">แผนกที่เกิด error <span class="req">*</span></label><input type="text" id="fWard" list="dlWard" autocomplete="off" value="${esc(F.ward)}" placeholder="เช่น Ward 4A, ER, ICU, OPD อายุรกรรม"><datalist id="dlWard">${[...new Set(S.records.map(r=>(r.ward||'').trim()).filter(Boolean))].sort().map(w=>`<option value="${esc(w)}">`).join('')}</datalist>`;
     if(k==='sub')h+=`<label class="f">ชนิดความผิดพลาด <span class="req">*</span></label><div id="subBox"></div>`;
     if(k==='hn')h+=`<label class="f" for="fHn">HN <span class="req">*</span></label><input type="text" id="fHn" class="mono" inputmode="numeric" value="${esc(F.hn)}" placeholder="HN ผู้ป่วย">`;
     if(k==='doctor')h+=`<label class="f" for="cmDoc">แพทย์ผู้สั่งยา <span class="req">*</span></label><div id="hDoc"></div>`;
@@ -541,7 +541,7 @@ async function submit(){
   const et=ET[F.etype],miss=[];
   if(!F.unit)miss.push('หน่วย');
   et.fields.forEach(f=>{const k=f.replace('!','');
-    if(k==='ward'&&!F.ward.trim())miss.push('Ward');
+    if(k==='ward'&&!F.ward.trim())miss.push('แผนกที่เกิด error');
     if(k==='sub'&&!F.sub)miss.push('ชนิดความผิดพลาด');
     if(k==='hn'&&!F.hn.trim())miss.push('HN');
     if(k==='doctor'&&!F.doctor)miss.push('แพทย์ผู้สั่งยา (เลือกจากรายการ)');
@@ -643,7 +643,7 @@ async function openPhotos(id){
   zoom(urls,0)}
 async function showRec(id){
   const r=S.records.find(x=>x.id===id);if(!r)return;const et=ET[r.etype];
-  const rows=[['วันที่',fmtDate(r.d)],['หน่วย',r.unit],['ประเภท',et.en],['ชนิด',r.sub],r.ward&&['Ward',r.ward],r.hn&&['HN',r.hn],r.doctor&&['แพทย์',r.doctor],r.actor&&['ผู้กระทำ',r.actor+(r.actorRole?' ('+r.actorRole+')':'')],r.catcher&&['ผู้ที่ดักได้',r.catcher+(r.catcherRole?' ('+r.catcherRole+')':'')],r.detail&&['รายละเอียด',r.detail],r.fix&&['การแก้ไข',r.fix],r.level&&['ระดับ',r.level+' · '+(LEVELS.find(l=>l[0]===r.level)||[])[1]],['ผู้รายงาน',r.reporter+(r.reporterRole?' ('+r.reporterRole+')':'')]].filter(Boolean);
+  const rows=[['วันที่',fmtDate(r.d)],['หน่วย',r.unit],['ประเภท',et.en],['ชนิด',r.sub],r.ward&&['แผนก',r.ward],r.hn&&['HN',r.hn],r.doctor&&['แพทย์',r.doctor],r.actor&&['ผู้กระทำ',r.actor+(r.actorRole?' ('+r.actorRole+')':'')],r.catcher&&['ผู้ที่ดักได้',r.catcher+(r.catcherRole?' ('+r.catcherRole+')':'')],r.detail&&['รายละเอียด',r.detail],r.fix&&['การแก้ไข',r.fix],r.level&&['ระดับ',r.level+' · '+(LEVELS.find(l=>l[0]===r.level)||[])[1]],['ผู้รายงาน',r.reporter+(r.reporterRole?' ('+r.reporterRole+')':'')]].filter(Boolean);
   const L=$('#layer');L.innerHTML=`<div class="modal" id="mod"><div class="box" role="dialog" aria-label="รายละเอียดรายงาน"><h2>รายละเอียดรายงาน</h2><dl class="dl">${rows.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="thumbs" id="mph"></div><div class="actions"><button class="btn primary sm" id="mir">สร้าง IR</button><button class="btn" id="mclose">ปิด</button><button class="btn primary sm" id="medit">แก้ไข</button><button class="btn danger sm" id="mdel">ลบรายการนี้</button></div></div></div>`;
   const urls=[];for(const p of r.photos){const b=await ph('get',p);if(b){const u=URL.createObjectURL(b);urls.push(u);$('#mph').insertAdjacentHTML('beforeend',`<div class="thumb" style="width:140px;height:140px;cursor:zoom-in"><img src="${u}" alt="รูปประกอบ" data-i="${urls.length-1}"></div>`)}}
   $('#mph').onclick=e=>{const im=e.target.closest('img');if(im)zoom(urls,+im.dataset.i)};
@@ -841,7 +841,7 @@ async function makeXlsx(){
   const grp=u=>u==='M4'?'IPD':u==='ปกส.'?'OPD ปกส.':'OPD';
   const rs=[...S.records].sort((a,b)=>(a.d||'').localeCompare(b.d||''));
   for(const g of ['IPD','OPD','OPD ปกส.'])for(const e of ETYPES){
-    const cols=sch[e.k].slice();if(e.fields.some(f=>f.replace('!','')==='ward'))cols.splice(2,0,['Ward','ward']);
+    const cols=sch[e.k].slice();
     const rows=rs.filter(r=>r.etype===e.k&&grp(r.unit)===g);
     const aoa=[cols.map(c=>c[0]),...rows.map(r=>cols.map(([,k])=>k==='photos'?(r.photos||[]).length||'':(r[k]??'')))];
     const ws=XLSX.utils.aoa_to_sheet(aoa);
@@ -983,6 +983,17 @@ async function makePptx(){
     d.addText(title,{x:.8,y:1.8,w:8.4,h:1,fontFace:FONT,fontSize:40,bold:true,color:'FFFFFF',margin:0});
     d.addText(sub,{x:.8,y:2.85,w:8.4,h:.5,fontFace:FONT,fontSize:16,color:'E6E8FF',margin:0})};
   const PH=await prefetchPhotos(rs.flatMap(r=>r.photos||[]));_prog('กำลังจัดสไลด์...');
+  /* หัวสไลด์แบบกะทัดรัด สำหรับหน้ารูป (ให้รูปใหญ่ที่สุด) */
+  const frameC=(s,title,sub,color)=>{pageNo++;s.background={color:'FFFFFF'};
+    s.addShape(X.ShapeType.rect,{x:0,y:0,w:W,h:.06,fill:{color},line:{color}});
+    s.addShape(X.ShapeType.rect,{x:.3,y:.17,w:.07,h:.36,fill:{color},line:{color}});
+    s.addText([{text:title,options:{bold:true,color:INK,fontSize:title.length>40?13:15}},{text:'   '+sub,options:{color:MUTED,fontSize:9}}],{x:.45,y:.14,w:8.7,h:.42,fontFace:FONT,margin:0,valign:'middle',fit:'shrink'});
+    if(logoData)s.addImage({data:logoData,x:W-.62,y:.12,w:.36,h:.34});
+    s.addText(String(pageNo),{x:W-.6,y:H-.26,w:.35,h:.2,fontFace:FONT,fontSize:7,color:MUTED,align:'right',margin:0});
+  };
+  /* เลือกขนาดตัวอักษรให้ข้อความทั้งหมดพอดีกล่อง (ไม่ตัดทิ้ง) */
+  const fitFont=(t,w,h,mx,mn)=>{const L=String(t).length;for(let f=mx;f>=mn;f-=.5){const cpl=Math.max(8,Math.floor(w*72/(f*.5)));const lines=String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length/cpl)),0);if(lines*f*1.3/72<=h)return f}return mn};
+  const whoLine=r=>r.etype==='pres'?(r.doctor?'แพทย์: '+r.doctor:'แพทย์: -'):(r.etype==='trans'||r.etype==='admin')?('แผนก: '+(r.ward||'-')):'';
   for(const [gname,gfn,gcol] of [['IPD',r=>isIPD(r.unit),IPD],['OPD',r=>!isIPD(r.unit),OPD]]){
     const gr=rs.filter(gfn).filter(r=>r.photos&&r.photos.length);if(!gr.length)continue;
     divider('รูปประกอบ · '+gname,gname==='IPD'?'หอผู้ป่วยใน (M4)':'ผู้ป่วยนอก (M1 · M2 · ปกส.)',gcol);
@@ -994,20 +1005,25 @@ async function makePptx(){
       if(!items.length)continue;
       const PER=6,pages=Math.ceil(items.length/PER);
       for(let pg=0;pg<pages;pg++){
-        const sl=X.addSlide();frame(sl,`${gname} · ${cut(sub.replace(/^\[[^\]]+\]\s*/,''),46)}`,`${e.en}${/^\[/.test(sub)?' · กลุ่ม '+sub.match(/^\[([^\]]+)\]/)[1]:''} · ${items.length} รูป`+(pages>1?` · หน้า ${pg+1}/${pages}`:''),TC[e.k]);
-        const chunk=items.slice(pg*PER,pg*PER+PER),n=chunk.length,big=n<=3,cols=big?n:3,gx=.2,gy=.14;
-        const cw=big?Math.min(4.45,(9.1-gx*(cols-1))/cols):(9.1-gx*2)/3,chh=big?3.9:(3.9-gy)/2,ih=big?2.45:1.12,x0=.45+(9.1-(cw*cols+gx*(cols-1)))/2;
-        const f1=big?9.5:7.5,f2=big?12.5:9.5,f3=big?9.5:7.5,l1=big?.26:.18,l2=big?.32:.2;
+        const sl=X.addSlide();
+        frameC(sl,`${gname} · ${sub.replace(/^\[[^\]]+\]\s*/,'')}`,`${e.en}${/^\[/.test(sub)?' · กลุ่ม '+sub.match(/^\[([^\]]+)\]/)[1]:''} · ${items.length} รูป`+(pages>1?` · หน้า ${pg+1}/${pages}`:''),TC[e.k]);
+        const chunk=items.slice(pg*PER,pg*PER+PER),n=chunk.length,big=n<=3,cols=big?n:3,rows=big?1:2,gx=.12,gy=.1;
+        const AX=.25,AY=.66,AW=W-.5,AH=H-AY-.3;
+        const cw=big?Math.min(n===1?6.2:4.65,(AW-gx*(cols-1))/cols):(AW-gx*2)/3,chh=big?AH:(AH-gy)/2;
+        const capH=big?1.15:.8,ih=chh-capH-.08,x0=AX+(AW-(cw*cols+gx*(cols-1)))/2;
         for(let i=0;i<n;i++){
-          const {b,r}=chunk[i],cx=x0+(i%cols)*(cw+gx),cy=1.2+Math.floor(i/cols)*(chh+gy),pd=big?.12:.07;
-          sl.addShape(X.ShapeType.roundRect,{x:cx,y:cy,w:cw,h:chh,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.06,shadow:{type:'outer',blur:4,offset:1,angle:90,color:'1B1E5E',opacity:.1}});
+          const {b,r}=chunk[i],cx=x0+(i%cols)*(cw+gx),cy=AY+Math.floor(i/cols)*(chh+gy),pd=.04;
+          sl.addShape(X.ShapeType.roundRect,{x:cx,y:cy,w:cw,h:chh,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.04});
           sl.addShape(X.ShapeType.rect,{x:cx+pd,y:cy+pd,w:cw-pd*2,h:ih,fill:{color:SOFT},line:{color:SOFT}});
           const [iw,ihh]=await dims(b),k=Math.min((cw-pd*2)/iw,ih/ihh),w=iw*k,h=ihh*k;
           sl.addImage({data:await toData(b),x:cx+pd+(cw-pd*2-w)/2,y:cy+pd+(ih-h)/2,w,h});
-          let ty=cy+pd+ih+.08;
-          sl.addText([{text:' '+r.unit+' ',options:{bold:true,color:'FFFFFF',highlight:isIPD(r.unit)?IPD:OPD}},{text:'  '+fmtDate(r.d)+(r.hn?'  ·  HN '+r.hn:''),options:{color:MUTED}}],{x:cx+.12,y:ty,w:cw-.24,h:l1,fontFace:FONT,fontSize:f1,margin:0});ty+=l1+.04;
-          const det=[r.detail,r.fix?'แก้ไข: '+r.fix:''].filter(Boolean).join(' · ');
-          sl.addText(cut(det||r.sub||'—',big?220:95),{x:cx+.12,y:ty,w:cw-.24,h:cy+chh-ty-.08,fontFace:FONT,fontSize:big?f3+1:f3,color:'464B6B',margin:0,valign:'top',fit:'shrink'});
+          const tx=cx+.08,tw=cw-.16;let ty=cy+pd+ih+.05;
+          const head=[{text:' '+r.unit+' ',options:{bold:true,color:'FFFFFF',highlight:isIPD(r.unit)?IPD:OPD}},{text:'  '+fmtDate(r.d)+(r.hn?'  ·  HN '+r.hn:''),options:{color:MUTED}}];
+          const who=whoLine(r);if(who)head.push({text:'  ·  '+who,options:{bold:true,color:TC[e.k]}});
+          const hf=big?9:7;sl.addText(head,{x:tx,y:ty,w:tw,h:hf*1.45/72,fontFace:FONT,fontSize:hf,margin:0,fit:'shrink'});ty+=hf*1.45/72+.03;
+          const det=[(r.detail||'').trim(),r.fix?'การแก้ไข: '+r.fix.trim():''].filter(Boolean).join('\n')||'—';
+          const bh=cy+chh-ty-.05,bf=fitFont(det,tw,bh,big?11:8.5,5.5);
+          sl.addText(det,{x:tx,y:ty,w:tw,h:bh,fontFace:FONT,fontSize:bf,color:'3A3F5C',margin:0,valign:'top',lineSpacingMultiple:1.05});
         }
       }
       }
@@ -1087,7 +1103,7 @@ function lineMsg(r){
   if(r.doctor)L.push('แพทย์: '+r.doctor);
   if(r.actor)L.push('ผู้กระทำ: '+r.actor+(r.actorRole?' ('+r.actorRole+')':''));
   if(r.catcher)L.push('ผู้ที่ดักได้: '+r.catcher+(r.catcherRole?' ('+r.catcherRole+')':''));
-  if(r.ward)L.push('Ward: '+r.ward);
+  if(r.ward)L.push('แผนก: '+r.ward);
   if(r.level)L.push('ระดับ: '+r.level);
   if(r.detail)L.push('รายละเอียด: '+r.detail);
   if(r.fix)L.push('การแก้ไข: '+r.fix);
