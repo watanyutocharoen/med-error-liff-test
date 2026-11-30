@@ -1037,15 +1037,20 @@ async function makePptx(){
     if(e.k==='pres'){ /* Prescribing แยกตามชนิด error: แต่ละชนิดมีแพทย์คนไหน กี่ครั้ง */
       const sm2={};t.rows.forEach(r=>{const sb=(r.sub||'-').replace(/^\[[^\]]+\]\s*/,'');const d=(r.doctor||'').trim()||'(ไม่ระบุแพทย์)';const o=sm2[sb]=sm2[sb]||{n:0,i:0,o:0,doc:{}};o.n++;o[isIPD(r.unit)?'i':'o']++;o.doc[d]=(o.doc[d]||0)+1});
       const sl2=Object.entries(sm2).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0],'th'));
-      const pages2=[];let curP=[],lines=0;
-      sl2.forEach(x=>{const ln=Math.max(1,Math.ceil(Object.keys(x[1].doc).length/3));if(curP.length&&lines+ln>10){pages2.push(curP);curP=[];lines=0}curP.push(x);lines+=ln});if(curP.length)pages2.push(curP);
-      pages2.forEach((pgRows,pg)=>{
-        s=X.addSlide();frame(s,'Prescribing error แยกตามชนิด · แพทย์ที่เกี่ยวข้อง',`${sl2.length} ชนิด · รวม ${t.total} ครั้ง`+(pages2.length>1?` · หน้า ${pg+1}/${pages2.length}`:''),TC.pres);
-        const hd=['ชนิด error','รวม','IPD','OPD','แพทย์ (ครั้ง)'].map((x,i)=>({text:x,options:{bold:true,color:'FFFFFF',fill:{color:TC.pres},align:i>=1&&i<=3?'center':'left'}}));
-        const rows=pgRows.map(([sb,o],i)=>{const z=i%2?'FFFFFF':SOFT;const docs=Object.entries(o.doc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'th')).map(([d,v])=>d+' ('+v+')').join(' · ');
-          return [sb,String(o.n),String(o.i||'-'),String(o.o||'-'),docs].map((x,j)=>({text:x,options:{fill:{color:z},bold:j<=1,align:j>=1&&j<=3?'center':'left',color:j===1?TC.pres:INK}}))});
-        s.addTable([hd,...rows],{x:.45,y:1.2,w:9.1,colW:[2.5,.6,.55,.55,4.9],fontFace:FONT,fontSize:9.5,border:{type:'solid',color:LINE,pt:.5},valign:'middle',autoPage:false});
-      });
+      /* กราฟย่อย: ชนิดละ 1 กราฟ (แท่งแนวนอน = แพทย์) หน้าละ 4 ชนิด */
+      const PERC=4,pgc=Math.ceil(sl2.length/PERC),gmx=Math.max(2,...sl2.flatMap(([,o])=>Object.values(o.doc)));
+      for(let pg=0;pg<pgc;pg++){
+        s=X.addSlide();frame(s,'Prescribing error แยกตามชนิด · แพทย์ที่เกี่ยวข้อง',`${sl2.length} ชนิด · รวม ${t.total} ครั้ง`+(pgc>1?` · หน้า ${pg+1}/${pgc}`:''),TC.pres);
+        sl2.slice(pg*PERC,pg*PERC+PERC).forEach(([sb,o],k)=>{
+          const cx=.45+(k%2)*4.62,cy=1.18+Math.floor(k/2)*1.98,cw=4.45,ch=1.9;
+          s.addShape(X.ShapeType.roundRect,{x:cx,y:cy,w:cw,h:ch,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.05});
+          s.addText([{text:cut(sb,40),options:{bold:true,color:INK}},{text:`   ${o.n} ครั้ง · IPD ${o.i} · OPD ${o.o}`,options:{color:MUTED,fontSize:8.5}}],{x:cx+.12,y:cy+.06,w:cw-.24,h:.28,fontFace:FONT,fontSize:10.5,margin:0,valign:'middle'});
+          let ds=Object.entries(o.doc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'th'));
+          if(ds.length>6){const rest=ds.slice(5).reduce((a,x)=>a+x[1],0);ds=ds.slice(0,5).concat([['อื่นๆ ('+(ds.length-5)+' คน)',rest]])}
+          s.addChart(X.charts.BAR,[{name:'ครั้ง',labels:ds.map(x=>cut(x[0],26)),values:ds.map(x=>x[1])}],
+            {...chartBase,x:cx+.05,y:cy+.34,w:cw-.1,h:ch-.4,barDir:'bar',chartColors:[TC.pres],showLegend:false,catAxisOrientation:'maxMin',catAxisLabelFontSize:8,valAxisHidden:true,valGridLine:{style:'none'},valAxisMinVal:0,valAxisMaxVal:Math.ceil(gmx*1.15),barGapWidthPct:ds.length<=2?220:ds.length<=4?90:40,dataLabelFontSize:8.5,dataLabelPosition:'outEnd'});
+        });
+      }
     }
     await photosFor(e,'IPD',r=>isIPD(r.unit));
     await photosFor(e,'OPD',r=>!isIPD(r.unit));
