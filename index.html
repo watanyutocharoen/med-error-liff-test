@@ -923,6 +923,28 @@ async function makePptx(){
   const chartBase={fontFace:FONT,catAxisLabelFontFace:FONT,valAxisLabelFontFace:FONT,legendFontFace:FONT,dataLabelFontFace:FONT,
     catAxisLabelColor:INK,valAxisLabelColor:MUTED,valGridLine:{color:'E8EAF3',size:.5},catGridLine:{style:'none'},
     catAxisLineShow:false,valAxisLineShow:false,showValue:true,dataLabelFormatCode:'#,##0;;;',dataLabelFontSize:10,dataLabelColor:INK,legendFontSize:11,legendColor:INK};
+  const needH=(t,w,f)=>{const cpl=Math.max(6,Math.floor(w*72/(f*.56)));return String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length*1.08/cpl)),0)*f*1.42/72/.94};
+  const fitFont=(t,w,h,mx,mn)=>{for(let f=mx;f>=mn;f-=.5){if(needH(t,w,f)<=h)return f}return mn};
+  /* กราฟวาดด้วยรูปทรง (ชื่อไม่หายเมื่อนำเข้า Canva) */
+  const legend=(sl,x,y,items)=>{let cx=x;items.forEach(([t,c])=>{sl.addShape(X.ShapeType.rect,{x:cx,y:y+.06,w:.14,h:.14,fill:{color:c},line:{color:c}});sl.addText(t,{x:cx+.18,y,w:.9,h:.26,fontFace:FONT,fontSize:10,color:INK,margin:0,valign:'middle'});cx+=.2+Math.max(.5,t.length*.09)})};
+  const hbars=(sl,o)=>{ /* o:{x,y,w,h,rows:[{label,parts:[{v,c}]}],max,labelW,fs} */
+    const n=o.rows.length;if(!n)return;const rh=o.h/n,bt=Math.min(rh*.66,.34),lw=o.labelW||2,bx=o.x+lw+.08,bw=o.w-lw-.08-.45,mx=Math.max(1,o.max||Math.max(...o.rows.map(r=>r.parts.reduce((a,p)=>a+p.v,0)))),fs=o.fs||9.5;
+    sl.addShape(X.ShapeType.line,{x:bx,y:o.y,w:0,h:o.h,line:{color:LINE,width:.75}});
+    o.rows.forEach((r,i)=>{const cy=o.y+i*rh+(rh-bt)/2,tot=r.parts.reduce((a,p)=>a+p.v,0);
+      sl.addText(r.label,{x:o.x,y:o.y+i*rh,w:lw,h:rh,fontFace:FONT,fontSize:fitFont(r.label,lw,rh,fs,6),color:INK,align:'right',valign:'middle',margin:0});
+      let cx=bx;r.parts.forEach(p=>{if(!p.v)return;const w=bw*p.v/mx;sl.addShape(X.ShapeType.rect,{x:cx,y:cy,w,h:bt,fill:{color:p.c},line:{color:p.c}});
+        if(r.parts.length>1&&w>.28)sl.addText(String(p.v),{x:cx,y:cy,w,h:bt,fontFace:FONT,fontSize:Math.min(9,fs),color:'FFFFFF',bold:true,align:'center',valign:'middle',margin:0});cx+=w});
+      sl.addText(String(tot),{x:cx+.06,y:cy-.04,w:.45,h:bt+.08,fontFace:FONT,fontSize:fs,bold:true,color:INK,valign:'middle',margin:0})})};
+  const vbars=(sl,o)=>{ /* o:{x,y,w,h,cats:[{label,parts:[{v,c}]}],stacked,max,fs} */
+    const n=o.cats.length;if(!n)return;const fs=o.fs||10,lab=.42,ph=o.h-lab-.25,base=o.y+.25+ph,cw=o.w/n,np=o.cats[0].parts.length,
+      mx=Math.max(1,o.max||Math.max(...o.cats.map(c=>o.stacked?c.parts.reduce((a,p)=>a+p.v,0):Math.max(...c.parts.map(p=>p.v)))));
+    sl.addShape(X.ShapeType.line,{x:o.x,y:base,w:o.w,h:0,line:{color:LINE,width:.75}});
+    o.cats.forEach((c,i)=>{const gx=o.x+i*cw;
+      sl.addText(c.label,{x:gx,y:base+.04,w:cw,h:lab,fontFace:FONT,fontSize:fitFont(c.label,cw,lab,fs,6.5),color:INK,align:'center',valign:'top',margin:0});
+      if(o.stacked){const bw=Math.min(cw*.55,.9),bx=gx+(cw-bw)/2;let top=base,tot=0;c.parts.forEach(p=>{if(!p.v)return;const h=ph*p.v/mx;top-=h;tot+=p.v;sl.addShape(X.ShapeType.rect,{x:bx,y:top,w:bw,h,fill:{color:p.c},line:{color:p.c}});if(h>.22)sl.addText(String(p.v),{x:bx,y:top,w:bw,h,fontFace:FONT,fontSize:9,bold:true,color:'FFFFFF',align:'center',valign:'middle',margin:0})});
+        sl.addText(String(tot),{x:bx-.2,y:top-.26,w:bw+.4,h:.24,fontFace:FONT,fontSize:fs,bold:true,color:INK,align:'center',margin:0})}
+      else{const bw=Math.min(cw*.75/np,.5),bx0=gx+(cw-bw*np)/2;c.parts.forEach((p,k)=>{const h=ph*p.v/mx,bx=bx0+k*bw;if(p.v)sl.addShape(X.ShapeType.rect,{x:bx+.02,y:base-h,w:bw-.04,h,fill:{color:p.c},line:{color:p.c}});sl.addText(String(p.v),{x:bx-.1,y:base-h-.24,w:bw+.2,h:.22,fontFace:FONT,fontSize:9,color:INK,align:'center',margin:0})})}
+    })};
   /* ---- 1. ปก ---- */
   let s=X.addSlide();pageNo++;
   s.background={color:'FFFFFF'};
@@ -941,8 +963,8 @@ async function makePptx(){
   /* ---- 2. ภาพรวม: กราฟแต่ละประเภท แยก IPD / OPD ---- */
   s=X.addSlide();frame(s,'ภาพรวม error แต่ละประเภท แยก IPD / OPD',`ทั้งหมด ${sm.total} ครั้ง · IPD ${sm.ipd} ครั้ง · OPD ${sm.opd} ครั้ง`);
   const lbl=ETYPES.map(e=>e.en.replace(/ error$/i,''));
-  s.addChart(X.charts.BAR,[{name:'IPD',labels:lbl,values:ETYPES.map(e=>sm.types[e.k].ipd)},{name:'OPD',labels:lbl,values:ETYPES.map(e=>sm.types[e.k].opd)}],
-    {...chartBase,x:.45,y:1.25,w:6.35,h:3.85,barDir:'col',barGrouping:'clustered',barGapWidthPct:60,chartColors:[IPD,OPD],showLegend:true,legendPos:'t',catAxisLabelFontSize:10.5,valAxisLabelFontSize:9});
+  legend(s,.6,1.2,[['IPD',IPD],['OPD',OPD]]);
+  vbars(s,{x:.5,y:1.5,w:6.25,h:3.6,cats:ETYPES.map((e,i)=>({label:lbl[i],parts:[{v:sm.types[e.k].ipd,c:IPD},{v:sm.types[e.k].opd,c:OPD}]})),stacked:false,fs:10});
   ETYPES.forEach((e,i)=>{const t=sm.types[e.k],y=1.3+i*.75;
     s.addShape(X.ShapeType.roundRect,{x:7.05,y,w:2.5,h:.66,fill:{color:SOFT},line:{color:SOFT},rectRadius:.06});
     s.addShape(X.ShapeType.rect,{x:7.05,y:y+.1,w:.06,h:.46,fill:{color:TC[e.k]},line:{color:TC[e.k]}});
@@ -959,8 +981,6 @@ async function makePptx(){
     s.addText(String(pageNo),{x:W-.6,y:H-.26,w:.35,h:.2,fontFace:FONT,fontSize:7,color:MUTED,align:'right',margin:0});
   };
   /* ประมาณความสูงข้อความ / เลือกขนาดตัวอักษรให้พอดีกล่อง (ไม่ตัดทิ้ง) */
-  const needH=(t,w,f)=>{const cpl=Math.max(6,Math.floor(w*72/(f*.56)));return String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length*1.08/cpl)),0)*f*1.42/72/.94};
-  const fitFont=(t,w,h,mx,mn)=>{for(let f=mx;f>=mn;f-=.5){if(needH(t,w,f)<=h)return f}return mn};
   const whoLine=r=>r.etype==='pres'?(r.doctor?'แพทย์: '+r.doctor:'แพทย์: -'):(r.etype==='trans'||r.etype==='admin')?('แผนก: '+(r.ward||'-')):'';
   /* การ์ดรูป 1 ใบ: เลือกเองว่าวางรูปด้านบน หรือรูปซ้าย-ข้อความขวา แบบไหนได้รูปใหญ่กว่า */
   const card=async(sl,b,r,e,cx,cy,cw,chh,big)=>{
@@ -1025,8 +1045,8 @@ async function makePptx(){
     const c={};t.rows.forEach(r=>{const k=r.sub||'-';c[k]=c[k]||{i:0,o:0,n:0};c[k][isIPD(r.unit)?'i':'o']++;c[k].n++});
     const top=Object.entries(c).sort((a,b)=>b[1].n-a[1].n).slice(0,8);
     const L=top.map(([k])=>cut(k.replace(/^\[[^\]]+\]\s*/,''),34));
-    s.addChart(X.charts.BAR,[{name:'IPD',labels:L,values:top.map(x=>x[1].i)},{name:'OPD',labels:L,values:top.map(x=>x[1].o)}],
-      {...chartBase,...(Math.max(...top.map(x=>x[1].n))<=12?{valAxisMajorUnit:1}:{}),x:.45,y:1.2,w:6.5,h:3.95,barDir:'bar',barGrouping:'stacked',barGapWidthPct:45,chartColors:[IPD,OPD],showLegend:true,legendPos:'t',catAxisOrientation:'maxMin',catAxisLabelFontSize:9.5,valAxisLabelFontSize:8.5,dataLabelColor:'FFFFFF',dataLabelFontSize:9});
+    legend(s,.6,1.15,[['IPD',IPD],['OPD',OPD]]);
+    hbars(s,{x:.45,y:1.5,w:6.5,h:Math.min(3.6,top.length*.5),rows:top.map((x,i)=>({label:L[i],parts:[{v:x[1].i,c:IPD},{v:x[1].o,c:OPD}]})),labelW:2.6,fs:10});
     stat(s,7.2,1.25,1.12,.95,t.ipd,'IPD',IPD);stat(s,8.45,1.25,1.12,.95,t.opd,'OPD',OPD);
     s.addText('แยกตามหน่วย',{x:7.2,y:2.38,w:2.4,h:.3,fontFace:FONT,fontSize:11,bold:true,color:INK,margin:0});
     UNITS.forEach((u,i)=>{const n=t.unitN[u]||0,y=2.75+i*.55,mx=Math.max(1,...UNITS.map(v=>t.unitN[v]||0));
@@ -1047,8 +1067,7 @@ async function makePptx(){
           s.addText([{text:cut(sb,40),options:{bold:true,color:INK}},{text:`   ${o.n} ครั้ง · IPD ${o.i} · OPD ${o.o}`,options:{color:MUTED,fontSize:8.5}}],{x:cx+.12,y:cy+.06,w:cw-.24,h:.28,fontFace:FONT,fontSize:10.5,margin:0,valign:'middle'});
           let ds=Object.entries(o.doc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'th'));
           if(ds.length>6){const rest=ds.slice(5).reduce((a,x)=>a+x[1],0);ds=ds.slice(0,5).concat([['อื่นๆ ('+(ds.length-5)+' คน)',rest]])}
-          s.addChart(X.charts.BAR,[{name:'ครั้ง',labels:ds.map(x=>cut(x[0],26)),values:ds.map(x=>x[1])}],
-            {...chartBase,x:cx+.05,y:cy+.34,w:cw-.1,h:ch-.4,barDir:'bar',chartColors:[TC.pres],showLegend:false,catAxisOrientation:'maxMin',catAxisLabelFontSize:8,valAxisHidden:true,valGridLine:{style:'none'},valAxisMinVal:0,valAxisMaxVal:Math.ceil(gmx*1.15),barGapWidthPct:ds.length<=2?220:ds.length<=4?90:40,dataLabelFontSize:8.5,dataLabelPosition:'outEnd'});
+          hbars(s,{x:cx+.08,y:cy+.38,w:cw-.16,h:Math.min(ch-.46,ds.length*.27),rows:ds.map(x=>({label:x[0],parts:[{v:x[1],c:TC.pres}]})),max:gmx,labelW:1.75,fs:8.5});
         });
       }
     }
@@ -1063,11 +1082,12 @@ async function makePptx(){
   /* ---- 6. ผู้รายงาน ---- */
   const rep={};rs.forEach(r=>rep[r.reporter]=(rep[r.reporter]||0)+1);const rp=sortCount(rep).slice(0,10);
   if(rp.length){s=X.addSlide();frame(s,'ผู้รายงานสูงสุด','ขอบคุณทุกคนที่ช่วยรายงาน ยิ่งรายงานมาก ยิ่งเห็นความเสี่ยงได้เร็ว');
-    s.addChart(X.charts.BAR,[{name:'รายงาน',labels:rp.map(x=>x[0]),values:rp.map(x=>x[1])}],{...chartBase,x:.45,y:1.2,w:9.1,h:3.95,barDir:'bar',chartColors:[NAVY],showLegend:false,catAxisOrientation:'maxMin',catAxisLabelFontSize:11,valAxisLabelFontSize:9,barGapWidthPct:50})}
+    hbars(s,{x:.45,y:1.25,w:9.1,h:Math.min(3.9,rp.length*.39),rows:rp.map(x=>({label:x[0],parts:[{v:x[1],c:NAVY}]})),labelW:2.4,fs:11});}
   /* ---- 7. แนวโน้ม ---- */
   const mm=monthsOf().slice(0,6).reverse();
   if(mm.length>1){s=X.addSlide();frame(s,'แนวโน้มรายเดือน','จำนวน error ทั้งหมด แยก IPD / OPD (ย้อนหลังสูงสุด 6 เดือน)');
-    s.addChart(X.charts.BAR,[{name:'IPD',labels:mm.map(fmtShort),values:mm.map(m=>byMonth(m).filter(r=>isIPD(r.unit)).length)},{name:'OPD',labels:mm.map(fmtShort),values:mm.map(m=>byMonth(m).filter(r=>!isIPD(r.unit)).length)}],{...chartBase,x:.45,y:1.2,w:9.1,h:3.95,barDir:'col',barGrouping:'stacked',chartColors:[IPD,OPD],showLegend:true,legendPos:'t',dataLabelColor:'FFFFFF',barGapWidthPct:70})}
+    legend(s,.6,1.15,[['IPD',IPD],['OPD',OPD]]);
+    vbars(s,{x:.6,y:1.45,w:8.8,h:3.7,cats:mm.map(m=>({label:fmtShort(m),parts:[{v:byMonth(m).filter(r=>isIPD(r.unit)).length,c:IPD},{v:byMonth(m).filter(r=>!isIPD(r.unit)).length,c:OPD}]})),stacked:true,fs:11});}
   /* ---- 8. ปิด ---- */
   s=X.addSlide();s.background={color:NAVY};
   s.addShape(X.ShapeType.rect,{x:0,y:H-.12,w:W,h:.12,fill:{color:RED},line:{color:RED}});
