@@ -785,7 +785,7 @@ function viewMonth(){
   $('#main').innerHTML=`${demoBanner()}<div class="card"><h2>รายงานประจำเดือน</h2><p class="sub">เลือกเดือน แล้วกดปุ่มเดียวเพื่อได้ไฟล์รายงานและสไลด์</p>
    <div class="toolbar" style="margin-bottom:6px"><label for="selR" style="font-weight:600">เดือน</label><select id="selR">${ms.map(m=>`<option value="${m}" ${m===RM?'selected':''}>${fmtMonth(m)}</option>`).join('')}</select>
    <button class="btn primary" id="gDoc">ดาวน์โหลดรายงาน (.docx)</button><button class="btn" id="gPpt">ดาวน์โหลดสไลด์ (.pptx)</button><button class="btn" id="gXls">ดาวน์โหลดข้อมูลดิบทั้งหมด (.xlsx)</button></div>
-   <p class="hint">รายงาน .docx รวม 4 ส่วน: ตารางสรุปประเภท, Prescribing error รายแพทย์, แพทย์สั่งยาที่ผู้ป่วยแพ้ (%), และ error ระดับ C/D · สไลด์ .pptx มีหน้ารูปประกอบแยกตามชนิดความผิดพลาด พร้อมคำอธิบายสั้นๆ ใต้รูป อัปโหลดเข้า Canva ได้ที่ Create a design → Import file</p></div>
+   <p class="hint">รายงาน .docx รวม 4 ส่วน: ตารางสรุปประเภท, Prescribing error รายแพทย์, แพทย์สั่งยาที่ผู้ป่วยแพ้ (%), และ error ระดับ C/D · สไลด์ .pptx: กราฟแต่ละประเภทแยก IPD/OPD, หน้าละประเภทพร้อมชนิดความผิดพลาด, รูปประกอบพร้อมคำบรรยายแยก IPD/OPD ตามหัวข้อ · นำเข้า Canva ได้ที่ Create a design → Import file (แก้ไขต่อได้ทุกชิ้น)</p></div>
    <div class="card"><h3>ตัวอย่างตารางสรุป · ${fmtMonth(RM)}</h3><div class="tblw"><table class="rep"><thead><tr><th style="width:24%">Error</th><th>IPD</th><th>OPD</th></tr><tr><th>จำนวน ${sm.total} ครั้ง</th><th>จำนวน ${sm.ipd} ครั้ง</th><th>จำนวน ${sm.opd} ครั้ง</th></tr></thead><tbody>
    ${ETYPES.map((e,i)=>{const t=sm.types[e.k];return `<tr><td class="sec"><b>${i+1}. ${e.en} (${esc(e.th)})</b>จำนวน ${t.total} ครั้ง<br>IPD = ${t.ipd} OPD = ${t.opd}</td><td>${unitCell(t,['M4'])}</td><td>${unitCell(t,['M1','M2','ปกส.'])}</td></tr>`}).join('')}
    </tbody></table></div></div>`;
@@ -884,52 +884,124 @@ const dims=b=>new Promise(r=>{const u=URL.createObjectURL(b),i=new Image();i.onl
 const cut=(t,n)=>{t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t};
 async function makePptx(){
   if(!window.PptxGenJS)throw new Error('ยังโหลดไลบรารี pptxgenjs ไม่ได้');
-  const X=new PptxGenJS();X.layout='LAYOUT_16x9';
-  const NAVY='1F3A6E',MAR='7A1E2E',FONT='Tahoma',rs=byMonth(RM),sm=summarize(rs),ml=fmtMonth(RM);
-  const head=(s,t,sub)=>{s.addText('ความปลอดภัยด้านยา : MEDICATION ERROR',{x:.4,y:.2,w:9,h:.35,fontFace:FONT,fontSize:14,bold:true,color:NAVY});s.addText(t,{x:.4,y:.55,w:9.2,h:.6,fontFace:FONT,fontSize:26,bold:true,color:MAR});if(sub)s.addText(sub,{x:.4,y:1.1,w:9.2,h:.3,fontFace:FONT,fontSize:12,color:'555555'})};
-  let s=X.addSlide();s.background={color:'FFFFFF'};
-  s.addShape(X.ShapeType.rect,{x:0,y:0,w:.35,h:5.63,fill:{color:MAR}});
-  s.addText('MEDICATION ERROR',{x:.9,y:1.5,w:8.5,h:.8,fontFace:FONT,fontSize:40,bold:true,color:MAR});
-  s.addText('PHARMACEUTICAL & THERAPEUTIC COMMITTEE',{x:.9,y:2.3,w:8.5,h:.5,fontFace:FONT,fontSize:20,bold:true,color:NAVY});
-  s.addText(ml,{x:.9,y:3.1,w:6,h:.5,fontFace:FONT,fontSize:20,color:'333333'});
-  s=X.addSlide();head(s,'สรุป error รายเดือน',`ทั้งหมด ${sm.total} ครั้ง · IPD ${sm.ipd} · OPD ${sm.opd}`);
-  s.addChart(X.charts.BAR,[{name:'IPD',labels:ETYPES.map(e=>e.en),values:ETYPES.map(e=>sm.types[e.k].ipd)},{name:'OPD',labels:ETYPES.map(e=>e.en),values:ETYPES.map(e=>sm.types[e.k].opd)}],{x:.4,y:1.5,w:9.2,h:3.8,barDir:'bar',barGrouping:'stacked',chartColors:[NAVY,'1F8A7E'],showLegend:true,legendPos:'b',legendFontFace:FONT,catAxisLabelFontFace:FONT,catAxisLabelFontSize:12,valAxisLabelFontSize:10,showValue:true,dataLabelColor:'FFFFFF',dataLabelFontSize:11,catAxisOrientation:'maxMin'});
+  const X=new PptxGenJS();X.layout='LAYOUT_16x9';X.title='Medication Error '+fmtMonth(RM);
+  const NAVY='2E3192',DEEP='1B1E5E',RED='D7263D',IPD='2F5BB7',OPD='1D8F83',INK='1F2340',MUTED='6B7090',SOFT='F3F4FA',LINE='E1E4F0',FONT='Tahoma';
+  const TC={pres:'9B2842',pre:'2F5BB7',disp:'C77712',trans:'1D8F83',admin:'7157B8'};
+  const rs=byMonth(RM),sm=summarize(rs),ml=fmtMonth(RM);
+  const logo=(document.querySelector('link[rel=icon]')||{}).href||'';
+  const logoData=logo.startsWith('data:')?logo.replace(/^data:/,''):null;
+  const W=10,H=5.625;let pageNo=0;
+  /* ---- ส่วนประกอบซ้ำ ---- */
+  const frame=(s,title,sub,color)=>{pageNo++;
+    s.background={color:'FFFFFF'};
+    s.addShape(X.ShapeType.rect,{x:0,y:0,w:W,h:.08,fill:{color:color||NAVY},line:{color:color||NAVY}});
+    s.addShape(X.ShapeType.rect,{x:.45,y:.42,w:.09,h:.52,fill:{color:color||RED},line:{color:color||RED}});
+    s.addText(title,{x:.65,y:.32,w:7.6,h:.5,fontFace:FONT,fontSize:22,bold:true,color:INK,margin:0});
+    if(sub)s.addText(sub,{x:.65,y:.78,w:7.8,h:.3,fontFace:FONT,fontSize:11.5,color:MUTED,margin:0});
+    if(logoData)s.addImage({data:logoData,x:W-1.05,y:.3,w:.6,h:.57});
+    s.addShape(X.ShapeType.line,{x:.45,y:H-.42,w:W-.9,h:0,line:{color:LINE,width:.75}});
+    s.addText('Medication Error · '+ml+' · แผนกเภสัชกรรม โรงพยาบาลจุฬารัตน์ 9 แอร์พอร์ต',{x:.45,y:H-.38,w:7.5,h:.28,fontFace:FONT,fontSize:8.5,color:MUTED,margin:0});
+    s.addText(String(pageNo),{x:W-1,y:H-.38,w:.55,h:.28,fontFace:FONT,fontSize:8.5,color:MUTED,align:'right',margin:0});
+  };
+  const stat=(s,x,y,w,h,num,label,color)=>{
+    s.addShape(X.ShapeType.roundRect,{x,y,w,h,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.08,shadow:{type:'outer',blur:6,offset:1.5,angle:90,color:'1B1E5E',opacity:.12}});
+    s.addShape(X.ShapeType.rect,{x,y:y+.14,w:.07,h:h-.28,fill:{color},line:{color}});
+    s.addText(String(num),{x:x+.2,y:y+.06,w:w-.3,h:h*.58,fontFace:FONT,fontSize:Math.min(30,h*26),bold:true,color,margin:0,valign:'bottom'});
+    s.addText(label,{x:x+.2,y:y+h*.62,w:w-.3,h:h*.32,fontFace:FONT,fontSize:10,color:MUTED,margin:0,valign:'top'});
+  };
+  const chartBase={fontFace:FONT,catAxisLabelFontFace:FONT,valAxisLabelFontFace:FONT,legendFontFace:FONT,dataLabelFontFace:FONT,
+    catAxisLabelColor:INK,valAxisLabelColor:MUTED,valGridLine:{color:'E8EAF3',size:.5},catGridLine:{style:'none'},
+    catAxisLineShow:false,valAxisLineShow:false,showValue:true,dataLabelFormatCode:'#,##0;;;',dataLabelFontSize:10,dataLabelColor:INK,legendFontSize:11,legendColor:INK};
+  /* ---- 1. ปก ---- */
+  let s=X.addSlide();pageNo++;
+  s.background={color:'FFFFFF'};
+  s.addShape(X.ShapeType.rect,{x:0,y:0,w:4.1,h:H,fill:{color:NAVY},line:{color:NAVY}});
+  s.addShape(X.ShapeType.rect,{x:4.1,y:0,w:.12,h:H,fill:{color:RED},line:{color:RED}});
+  if(logoData){s.addShape(X.ShapeType.roundRect,{x:.6,y:.6,w:1.15,h:1.1,fill:{color:'FFFFFF'},line:{color:'FFFFFF'},rectRadius:.12});s.addImage({data:logoData,x:.7,y:.68,w:.95,h:.92})}
+  s.addText('แผนกเภสัชกรรม',{x:.6,y:2.05,w:3.3,h:.4,fontFace:FONT,fontSize:16,bold:true,color:'FFFFFF',margin:0});
+  s.addText('โรงพยาบาลจุฬารัตน์ 9 แอร์พอร์ต',{x:.6,y:2.43,w:3.3,h:.35,fontFace:FONT,fontSize:12,color:'C9CCF2',margin:0});
+  s.addText('ความปลอดภัยด้านยา',{x:4.7,y:1.0,w:5,h:.4,fontFace:FONT,fontSize:15,color:RED,bold:true,margin:0});
+  s.addText('MEDICATION ERROR',{x:4.7,y:1.38,w:5.2,h:.75,fontFace:FONT,fontSize:34,bold:true,color:INK,margin:0});
+  s.addText('รายงานประจำเดือน '+ml,{x:4.7,y:2.12,w:5.2,h:.45,fontFace:FONT,fontSize:18,color:NAVY,margin:0});
+  stat(s,4.7,3.05,1.6,1.05,sm.total,'error ทั้งหมด',NAVY);
+  stat(s,6.45,3.05,1.6,1.05,sm.ipd,'IPD (M4)',IPD);
+  stat(s,8.2,3.05,1.4,1.05,sm.opd,'OPD',OPD);
+  s.addText('PHARMACEUTICAL & THERAPEUTIC COMMITTEE',{x:4.7,y:4.75,w:5.2,h:.3,fontFace:FONT,fontSize:9.5,color:MUTED,margin:0,charSpacing:1});
+  /* ---- 2. ภาพรวม: กราฟแต่ละประเภท แยก IPD / OPD ---- */
+  s=X.addSlide();frame(s,'ภาพรวม error แต่ละประเภท แยก IPD / OPD',`ทั้งหมด ${sm.total} ครั้ง · IPD ${sm.ipd} ครั้ง · OPD ${sm.opd} ครั้ง`);
+  const lbl=ETYPES.map(e=>e.en.replace(/ error$/i,''));
+  s.addChart(X.charts.BAR,[{name:'IPD',labels:lbl,values:ETYPES.map(e=>sm.types[e.k].ipd)},{name:'OPD',labels:lbl,values:ETYPES.map(e=>sm.types[e.k].opd)}],
+    {...chartBase,x:.45,y:1.25,w:6.35,h:3.85,barDir:'col',barGrouping:'clustered',barGapWidthPct:60,chartColors:[IPD,OPD],showLegend:true,legendPos:'t',catAxisLabelFontSize:10.5,valAxisLabelFontSize:9});
+  ETYPES.forEach((e,i)=>{const t=sm.types[e.k],y=1.3+i*.75;
+    s.addShape(X.ShapeType.roundRect,{x:7.05,y,w:2.5,h:.66,fill:{color:SOFT},line:{color:SOFT},rectRadius:.06});
+    s.addShape(X.ShapeType.rect,{x:7.05,y:y+.1,w:.06,h:.46,fill:{color:TC[e.k]},line:{color:TC[e.k]}});
+    s.addText([{text:e.en.replace(/ error$/i,''),options:{bold:true,color:INK,fontSize:10.5,breakLine:true}},{text:`IPD ${t.ipd} · OPD ${t.opd}`,options:{color:MUTED,fontSize:9}}],{x:7.2,y,w:1.6,h:.66,fontFace:FONT,margin:0,valign:'middle'});
+    s.addText(String(t.total),{x:8.75,y,w:.7,h:.66,fontFace:FONT,fontSize:20,bold:true,color:TC[e.k],align:'right',valign:'middle',margin:0})});
+  /* ---- 3. รายประเภท: ชนิดความผิดพลาด IPD vs OPD ---- */
   ETYPES.forEach(e=>{const t=sm.types[e.k];if(!t.total)return;
-    s=X.addSlide();head(s,e.en.toUpperCase(),`${e.th} · ${t.total} ครั้ง (IPD ${t.ipd} · OPD ${t.opd})`);
-    const subs={};t.rows.forEach(r=>subs[r.sub]=(subs[r.sub]||0)+1);const a=sortCount(subs);
-    s.addChart(X.charts.BAR,[{name:'จำนวน',labels:a.map(x=>x[0]),values:a.map(x=>x[1])}],{x:.4,y:1.5,w:5.6,h:3.9,barDir:'bar',chartColors:[NAVY],showLegend:false,showValue:true,catAxisLabelFontFace:FONT,catAxisLabelFontSize:11,valAxisLabelFontSize:10,catAxisOrientation:'maxMin'});
-    const rows=[[{text:'หน่วย',options:{bold:true,fill:{color:'E7E9EF'}}},{text:'จำนวน',options:{bold:true,fill:{color:'E7E9EF'}}}],...UNITS.filter(u=>t.unitN[u]).map(u=>[u,String(t.unitN[u])])];
-    s.addTable(rows,{x:6.3,y:1.6,w:3.3,fontFace:FONT,fontSize:13,border:{type:'solid',color:'BBBBBB',pt:.75},colW:[2,1.3]})});
-  const rep={};rs.forEach(r=>rep[r.reporter]=(rep[r.reporter]||0)+1);const rp=sortCount(rep).slice(0,10);
-  s=X.addSlide();head(s,'ผู้รายงานสูงสุด','ขอบคุณทุกคนที่ช่วยรายงาน');
-  if(rp.length)s.addChart(X.charts.BAR,[{name:'รายงาน',labels:rp.map(x=>x[0]),values:rp.map(x=>x[1])}],{x:.4,y:1.5,w:9.2,h:3.9,barDir:'bar',chartColors:[MAR],showLegend:false,showValue:true,catAxisLabelFontFace:FONT,catAxisLabelFontSize:12,valAxisLabelFontSize:10,catAxisOrientation:'maxMin'});
-  const cd=rs.filter(r=>r.level==='C'||r.level==='D');
-  s=X.addSlide();head(s,'ERROR ระดับ C และ D',`${cd.length} เคส`);
-  const hr=['ประเภท','หน่วย','ระดับ','รายละเอียด'].map(t=>({text:t,options:{bold:true,fill:{color:'E7E9EF'}}}));
-  s.addTable([hr,...cd.slice(0,8).map(r=>[ET[r.etype].en,r.unit,r.level,`HN ${r.hn} ${r.sub}`])],{x:.4,y:1.5,w:9.2,fontFace:FONT,fontSize:12,border:{type:'solid',color:'BBBBBB',pt:.75},colW:[2.4,1,.8,5]});
-  for(const e of ETYPES){
-    const groups={};rs.filter(r=>r.etype===e.k&&r.photos&&r.photos.length).forEach(r=>(groups[r.sub]=groups[r.sub]||[]).push(r));
-    for(const [sub,arr] of Object.entries(groups)){
-      const items=[];for(const r of arr)for(const id of r.photos){const b=await ph('get',id);if(b)items.push({b,r})}
-      const pages=Math.ceil(items.length/6);
+    s=X.addSlide();frame(s,e.en,`${e.th} · รวม ${t.total} ครั้ง`,TC[e.k]);
+    const c={};t.rows.forEach(r=>{const k=r.sub||'-';c[k]=c[k]||{i:0,o:0,n:0};c[k][isIPD(r.unit)?'i':'o']++;c[k].n++});
+    const top=Object.entries(c).sort((a,b)=>b[1].n-a[1].n).slice(0,8);
+    const L=top.map(([k])=>cut(k.replace(/^\[[^\]]+\]\s*/,''),34));
+    s.addChart(X.charts.BAR,[{name:'IPD',labels:L,values:top.map(x=>x[1].i)},{name:'OPD',labels:L,values:top.map(x=>x[1].o)}],
+      {...chartBase,...(Math.max(...top.map(x=>x[1].n))<=12?{valAxisMajorUnit:1}:{}),x:.45,y:1.2,w:6.5,h:3.95,barDir:'bar',barGrouping:'stacked',barGapWidthPct:45,chartColors:[IPD,OPD],showLegend:true,legendPos:'t',catAxisOrientation:'maxMin',catAxisLabelFontSize:9.5,valAxisLabelFontSize:8.5,dataLabelColor:'FFFFFF',dataLabelFontSize:9});
+    stat(s,7.2,1.25,1.12,.95,t.ipd,'IPD',IPD);stat(s,8.45,1.25,1.12,.95,t.opd,'OPD',OPD);
+    s.addText('แยกตามหน่วย',{x:7.2,y:2.38,w:2.4,h:.3,fontFace:FONT,fontSize:11,bold:true,color:INK,margin:0});
+    UNITS.forEach((u,i)=>{const n=t.unitN[u]||0,y=2.75+i*.55,mx=Math.max(1,...UNITS.map(v=>t.unitN[v]||0));
+      s.addText(u,{x:7.2,y,w:.6,h:.4,fontFace:FONT,fontSize:10.5,bold:true,color:INK,margin:0,valign:'middle'});
+      s.addShape(X.ShapeType.roundRect,{x:7.85,y:y+.12,w:1.3,h:.16,fill:{color:'E8EAF3'},line:{color:'E8EAF3'},rectRadius:.08});
+      if(n)s.addShape(X.ShapeType.roundRect,{x:7.85,y:y+.12,w:Math.max(.16,1.3*n/mx),h:.16,fill:{color:isIPD(u)?IPD:OPD},line:{color:isIPD(u)?IPD:OPD},rectRadius:.08});
+      s.addText(String(n),{x:9.18,y,w:.4,h:.4,fontFace:FONT,fontSize:11,bold:true,color:INK,align:'right',margin:0,valign:'middle'})});
+  });
+  /* ---- 4. รูปและคำบรรยาย แยก IPD / OPD และแยกหัวข้อตามประเภท ---- */
+  const divider=(title,sub,color)=>{const d=X.addSlide();pageNo++;d.background={color};
+    d.addShape(X.ShapeType.rect,{x:0,y:H-.12,w:W,h:.12,fill:{color:RED},line:{color:RED}});
+    d.addText(title,{x:.8,y:1.8,w:8.4,h:1,fontFace:FONT,fontSize:40,bold:true,color:'FFFFFF',margin:0});
+    d.addText(sub,{x:.8,y:2.85,w:8.4,h:.5,fontFace:FONT,fontSize:16,color:'E6E8FF',margin:0})};
+  for(const [gname,gfn,gcol] of [['IPD',r=>isIPD(r.unit),IPD],['OPD',r=>!isIPD(r.unit),OPD]]){
+    const gr=rs.filter(gfn).filter(r=>r.photos&&r.photos.length);if(!gr.length)continue;
+    divider('รูปประกอบ · '+gname,gname==='IPD'?'หอผู้ป่วยใน (M4)':'ผู้ป่วยนอก (M1 · M2 · ปกส.)',gcol);
+    for(const e of ETYPES){
+      const er=gr.filter(r=>r.etype===e.k).sort((a,b)=>(a.sub||'').localeCompare(b.sub||'')||a.d.localeCompare(b.d));if(!er.length)continue;
+      const items=[];for(const r of er)for(const id of r.photos){const b=await ph('get',id);if(b)items.push({b,r})}
+      if(!items.length)continue;
+      const pages=Math.ceil(items.length/2);
       for(let pg=0;pg<pages;pg++){
-        const chunk=items.slice(pg*6,pg*6+6),n=chunk.length,cols=Math.min(n,3),rowsN=n>3?2:1,gap=.2;
-        const cw=Math.min(3.6,(9.2-gap*(cols-1))/cols),x0=.4+(9.2-(cw*cols+gap*(cols-1)))/2,ih=rowsN===1?2.9:1.45,ch=rowsN===1?.85:.42,y0=1.5;
-        const sl=X.addSlide();head(sl,e.en.toUpperCase()+' : '+sub,`รูปประกอบ ${items.length} รูป`+(pages>1?` (หน้า ${pg+1}/${pages})`:''));
-        for(let i=0;i<n;i++){
-          const {b,r}=chunk[i],cx=x0+(i%3)*(cw+gap),cy=y0+Math.floor(i/3)*(ih+ch+.12);
-          const [iw,ihh]=await dims(b),k=Math.min(cw/iw,ih/ihh),w=iw*k,h=ihh*k;
-          sl.addShape(X.ShapeType.rect,{x:cx,y:cy,w:cw,h:ih,fill:{color:'EEF0F7'},line:{color:'DDE2EE',width:.75}});
-          sl.addImage({data:await toData(b),x:cx+(cw-w)/2,y:cy+(ih-h)/2,w,h});
-          sl.addText([{text:r.unit+'  ',options:{bold:true,color:MAR}},{text:cut(r.detail||r.sub,rowsN===1?110:60),options:{color:'333333'}}],{x:cx,y:cy+ih+.04,w:cw,h:ch,fontFace:FONT,fontSize:rowsN===1?12:9,valign:'top',margin:2,fit:'shrink'});
+        const sl=X.addSlide();frame(sl,`${gname} · ${e.en}`,`${e.th} · รูปประกอบ ${items.length} รูป`+(pages>1?` · หน้า ${pg+1}/${pages}`:''),TC[e.k]);
+        const chunk=items.slice(pg*2,pg*2+2);
+        for(let i=0;i<chunk.length;i++){
+          const {b,r}=chunk[i],cx=chunk.length===1?2.775:.45+i*4.65,cy=1.22,cw=4.45,ih=2.45;
+          sl.addShape(X.ShapeType.roundRect,{x:cx,y:cy,w:cw,h:3.85,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.08,shadow:{type:'outer',blur:6,offset:1.5,angle:90,color:'1B1E5E',opacity:.1}});
+          sl.addShape(X.ShapeType.rect,{x:cx+.12,y:cy+.12,w:cw-.24,h:ih,fill:{color:SOFT},line:{color:SOFT}});
+          const [iw,ihh]=await dims(b),k=Math.min((cw-.24)/iw,ih/ihh),w=iw*k,h=ihh*k;
+          sl.addImage({data:await toData(b),x:cx+.12+(cw-.24-w)/2,y:cy+.12+(ih-h)/2,w,h});
+          sl.addText([{text:' '+r.unit+' ',options:{bold:true,color:'FFFFFF',highlight:isIPD(r.unit)?IPD:OPD}},{text:'  '+fmtDate(r.d),options:{color:MUTED}}],{x:cx+.15,y:cy+ih+.2,w:cw-.3,h:.28,fontFace:FONT,fontSize:9.5,margin:0});
+          sl.addText(cut(r.sub,70),{x:cx+.15,y:cy+ih+.5,w:cw-.3,h:.32,fontFace:FONT,fontSize:12.5,bold:true,color:INK,margin:0,fit:'shrink'});
+          const det=[r.detail,r.fix?'แก้ไข: '+r.fix:''].filter(Boolean).join(' · ');
+          sl.addText(cut(det||'—',150),{x:cx+.15,y:cy+ih+.82,w:cw-.3,h:.5,fontFace:FONT,fontSize:9.5,color:'464B6B',margin:0,valign:'top',fit:'shrink'});
         }
       }
     }
   }
+  /* ---- 5. ระดับ C ขึ้นไป ---- */
+  const cd=rs.filter(r=>'CDEFGHI'.includes(r.level||'-'));
+  if(cd.length){s=X.addSlide();frame(s,'Error ระดับ C ขึ้นไป',`${cd.length} เคส`,RED);
+    const hr=['ประเภท','หน่วย','ระดับ','ชนิด / รายละเอียด'].map(t=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:NAVY}}}));
+    s.addTable([hr,...cd.slice(0,9).map((r,i)=>[ET[r.etype].en,r.unit,r.level,cut(r.sub+(r.detail?' · '+r.detail:''),90)].map(t=>({text:t,options:{fill:{color:i%2?'FFFFFF':SOFT}}})))],{x:.45,y:1.25,w:9.1,fontFace:FONT,fontSize:10,color:INK,border:{type:'solid',color:LINE,pt:.5},colW:[2.1,.8,.7,5.5],valign:'middle'})}
+  /* ---- 6. ผู้รายงาน ---- */
+  const rep={};rs.forEach(r=>rep[r.reporter]=(rep[r.reporter]||0)+1);const rp=sortCount(rep).slice(0,10);
+  if(rp.length){s=X.addSlide();frame(s,'ผู้รายงานสูงสุด','ขอบคุณทุกคนที่ช่วยรายงาน ยิ่งรายงานมาก ยิ่งเห็นความเสี่ยงได้เร็ว');
+    s.addChart(X.charts.BAR,[{name:'รายงาน',labels:rp.map(x=>x[0]),values:rp.map(x=>x[1])}],{...chartBase,x:.45,y:1.2,w:9.1,h:3.95,barDir:'bar',chartColors:[NAVY],showLegend:false,catAxisOrientation:'maxMin',catAxisLabelFontSize:11,valAxisLabelFontSize:9,barGapWidthPct:50})}
+  /* ---- 7. แนวโน้ม ---- */
   const mm=monthsOf().slice(0,6).reverse();
-  s=X.addSlide();head(s,'สรุปรายเดือน','จำนวน error ทั้งหมด แยก IPD / OPD');
-  s.addChart(X.charts.BAR,[{name:'IPD',labels:mm.map(fmtShort),values:mm.map(m=>byMonth(m).filter(r=>isIPD(r.unit)).length)},{name:'OPD',labels:mm.map(fmtShort),values:mm.map(m=>byMonth(m).filter(r=>!isIPD(r.unit)).length)}],{x:.4,y:1.5,w:9.2,h:3.9,barDir:'col',barGrouping:'stacked',chartColors:[NAVY,'1F8A7E'],showLegend:true,legendPos:'b',showValue:true,dataLabelColor:'FFFFFF',catAxisLabelFontFace:FONT});
-  s=X.addSlide();s.addText('THANK YOU',{x:0,y:2,w:10,h:1.2,align:'center',fontFace:FONT,fontSize:44,bold:true,color:MAR});
+  if(mm.length>1){s=X.addSlide();frame(s,'แนวโน้มรายเดือน','จำนวน error ทั้งหมด แยก IPD / OPD (ย้อนหลังสูงสุด 6 เดือน)');
+    s.addChart(X.charts.BAR,[{name:'IPD',labels:mm.map(fmtShort),values:mm.map(m=>byMonth(m).filter(r=>isIPD(r.unit)).length)},{name:'OPD',labels:mm.map(fmtShort),values:mm.map(m=>byMonth(m).filter(r=>!isIPD(r.unit)).length)}],{...chartBase,x:.45,y:1.2,w:9.1,h:3.95,barDir:'col',barGrouping:'stacked',chartColors:[IPD,OPD],showLegend:true,legendPos:'t',dataLabelColor:'FFFFFF',barGapWidthPct:70})}
+  /* ---- 8. ปิด ---- */
+  s=X.addSlide();s.background={color:NAVY};
+  s.addShape(X.ShapeType.rect,{x:0,y:H-.12,w:W,h:.12,fill:{color:RED},line:{color:RED}});
+  if(logoData){s.addShape(X.ShapeType.roundRect,{x:4.45,y:1.05,w:1.1,h:1.05,fill:{color:'FFFFFF'},line:{color:'FFFFFF'},rectRadius:.12});s.addImage({data:logoData,x:4.53,y:1.12,w:.94,h:.91})}
+  s.addText('THANK YOU',{x:0,y:2.35,w:W,h:.9,align:'center',fontFace:FONT,fontSize:40,bold:true,color:'FFFFFF'});
+  s.addText('แผนกเภสัชกรรม โรงพยาบาลจุฬารัตน์ 9 แอร์พอร์ต',{x:0,y:3.2,w:W,h:.4,align:'center',fontFace:FONT,fontSize:14,color:'C9CCF2'});
   await saveFile(`Med error ${ml}.pptx`,await X.write({outputType:'blob'}));
 }
 
