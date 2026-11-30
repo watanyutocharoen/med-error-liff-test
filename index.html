@@ -263,6 +263,8 @@ const DEFAULT_LISTS=()=>({
   reporters:['นภา','ธนา','พิมพ์ใจ','กวิน','มะลิ','ชัยวัฒน์','ปุณณ์','อรุณี'],
   assistants:['วรรณา','สมศรี','อนันต์','จิราพร','ประเสริฐ','ลัดดา'],
   pharmacists:['ภก.สุรชัย','ภก.วิภา','ภก.ธีระ','ภก.กานดา'],
+  wards:['3B','3C','4A','4B','4C','5A','5C','6A','ICU-1','ICU-2','OR','LR','ER'],
+  depts:['ฉุกเฉิน (ER)','OPD- ปกส I-999','อายุรกรรม (MED)','ศัลยกรรม (SURG)','สูติ (GYN)','เด็ก (PED)','OPD-คลินิกพิเศษ','มะเร็ง (HIFU)','ความงาม (3A)'],
   doctors:['พ.ตัวอย่าง ก','พ.ตัวอย่าง ข','พ.ตัวอย่าง ค','พ.ตัวอย่าง ง','พ.ตัวอย่าง จ'],
   subs:{
    'pres':["สั่งยาผิดคน", "สั่งยาที่ผู้ป่วยแพ้", "สั่งยาผิดรูปแบบ/ความแรง/ไม่ระบุ", "สั่งยาผิดจำนวน/ไม่ระบุ", "สั่งยาผิดความถี่/ไม่ระบุ/overdose", "สั่งยาผิดวิธีการบริหาร/วิธีใช้ยา/ไม่ระบุ", "สั่งยาซ้ำซ้อน", "สั่งยาผิดdose", "สั่ง off ยาผิด", "ผิดสิทธิ์", "เขียนตัวย่อห้ามใช้", "สั่งยา HAD ไม่เป็นไปตามนโยบายของโรงพยาบาล", "สั่งยาผิดชนิด/เขียนออเดอร์ไม่ชัดเจน"],
@@ -303,7 +305,7 @@ const LS='mederr.desk.v2';
 let S=null;
 let _st;
 let _base=null,_dirty=false,_pushing=false;
-const LKEYS=['reporters','assistants','pharmacists','doctors'];
+const LKEYS=['reporters','assistants','pharmacists','doctors','wards','depts'];
 function normLists(L){const D=DEFAULT_LISTS();LKEYS.forEach(k=>{if(!Array.isArray(L[k]))L[k]=D[k]});L.subs=L.subs||{};Object.keys(D.subs).forEach(k=>{if(!Array.isArray(L.subs[k]))L.subs[k]=D.subs[k]});return L}
 function adoptLists(m){normLists(m);const before=JSON.stringify(S.lists);LKEYS.forEach(k=>S.lists[k].splice(0,S.lists[k].length,...m[k]));Object.keys(m.subs).forEach(k=>{S.lists.subs[k]=S.lists.subs[k]||[];S.lists.subs[k].splice(0,S.lists.subs[k].length,...m.subs[k])});_base=JSON.stringify(m);return before!==JSON.stringify(S.lists)}
 function save(){if(!REMOTE){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}return}
@@ -433,12 +435,12 @@ function combo(host,o){
     const exact=cur.some(i=>i.label.toLowerCase()===q);
     let h=cur.map((i,n)=>`<li role="option" data-n="${n}" aria-selected="${n===hi}"><span>${esc(i.label)}</span>${i.tag?`<em>${esc(i.tag)}</em>`:''}</li>`).join('');
     if(o.onAdd&&q&&!exact)h+=`<li class="add" data-add="1">+ เพิ่ม “${esc(inp.value.trim())}” ลงรายการ</li>`;
-    if(!h)h='<li style="cursor:default;color:var(--muted)">ไม่พบรายการ</li>';
+    if(!h)h='<li style="cursor:default;color:var(--muted)">ไม่พบรายการ · เพิ่มได้ที่แท็บ จัดการรายชื่อ</li>';
     ul.innerHTML=h;ul.hidden=false;inp.setAttribute('aria-expanded','true');
   }
   inp.addEventListener('input',()=>{if(picked){picked=null;inp.classList.remove('ok');o.onPick&&o.onPick(null)}hi=-1;draw()});
   inp.addEventListener('focus',()=>{inp.select();draw()});
-  inp.addEventListener('blur',()=>setTimeout(()=>{if(!picked){const m=o.items().find(i=>i.label.toLowerCase()===inp.value.trim().toLowerCase());if(m)setPicked(m)}close()},120));
+  inp.addEventListener('blur',()=>setTimeout(()=>{if(!picked){const m=o.items().find(i=>i.label.toLowerCase()===inp.value.trim().toLowerCase());if(m)setPicked(m);else if(inp.value.trim()){inp.value='';toast('กรุณาเลือกจากรายการ (ถ้าไม่มีในรายการ เพิ่มได้ที่แท็บ จัดการรายชื่อ)')}}close()},150));
   inp.addEventListener('keydown',e=>{
     const n=cur.length;
     if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(n-1,hi+1);draw()}
@@ -477,7 +479,7 @@ function viewReport(){
     <div class="types" id="cType">${ETYPES.map(e=>`<button type="button" class="chip type" style="--c:var(--c-${e.k})" data-v="${e.k}" aria-pressed="${F.etype===e.k}"><span class="code">${e.code}</span><span><b>${e.en}</b><small>${esc(e.th)}</small></span></button>`).join('')}</div>
     <div id="dyn"></div></div>`;
   bindDemo();
-  $('#cUnit').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const old=F.etype&&subKey(F.etype,F.unit);F.unit=b.dataset.v;S.me.unit=F.unit;save();$$('#cUnit .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));if(F.etype&&subKey(F.etype,F.unit)!==old){F.sub='';F.sg='';drawDyn()}};
+  $('#cUnit').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const old=F.etype&&subKey(F.etype,F.unit);F.unit=b.dataset.v;S.me.unit=F.unit;save();$$('#cUnit .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));if(F.etype&&subKey(F.etype,F.unit)!==old){F.sub='';F.sg='';F.ward='';drawDyn()}};
   $('#cType').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;if(F.etype!==b.dataset.v){F.etype=b.dataset.v;F.sub='';F.sg='';$$('#cType .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('#cUnit .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===F.unit));drawDyn()}};
   drawDyn();
 }
@@ -485,7 +487,7 @@ function drawDyn(){
   const host=$('#dyn');if(!F.etype){host.innerHTML='<p class="hint" style="margin-top:18px">เลือกประเภท error เพื่อเริ่มกรอก</p>';return}
   const et=ET[F.etype],fs=et.fields;let h=(F.editId?'<div class="card" style="background:#fff4e5;border:1px solid #f0b866;padding:10px 12px;margin:12px 0">✏️ กำลังแก้ไขรายงานที่บันทึกไว้ <button type="button" class="btn ghost sm" id="cancelEdit">ยกเลิกการแก้ไข</button></div>':'')+'<div class="step"><span class="n">3</span>รายละเอียด</div>';
   fs.forEach(f=>{const mark=h.length;const need=f.endsWith('!');const k=f.replace('!','');
-    if(k==='ward')h+=`<label class="f" for="fWard">แผนกที่เกิด error <span class="req">*</span></label><input type="text" id="fWard" list="dlWard" autocomplete="off" value="${esc(F.ward)}" placeholder="เช่น Ward 4A, ER, ICU, OPD อายุรกรรม"><datalist id="dlWard">${[...new Set(S.records.map(r=>(r.ward||'').trim()).filter(Boolean))].sort().map(w=>`<option value="${esc(w)}">`).join('')}</datalist>`;
+    if(k==='ward')h+=`<label class="f" for="cmWard">แผนกที่เกิด error <span class="req">*</span><small>${isIPD(F.unit)?'Ward (IPD)':'แผนก (OPD)'} · พิมพ์ค้นหาแล้วเลือก</small></label><div id="hWard"></div>`;
     if(k==='sub')h+=`<label class="f">ชนิดความผิดพลาด <span class="req">*</span></label><div id="subBox"></div>`;
     if(k==='hn')h+=`<label class="f" for="fHn">HN <span class="req">*</span></label><input type="text" id="fHn" class="mono" inputmode="numeric" value="${esc(F.hn)}" placeholder="HN ผู้ป่วย">`;
     if(k==='doctor')h+=`<label class="f" for="cmDoc">แพทย์ผู้สั่งยา <span class="req">*</span></label><div id="hDoc"></div>`;
@@ -501,17 +503,18 @@ function drawDyn(){
   h+=`<div class="grid2"><div><label class="f" for="fDate">วันที่เกิดเหตุ</label><input type="date" id="fDate" value="${esc(F.d)}"></div></div><div class="err" id="ferr" role="alert"></div><div class="actions"><button class="btn primary" id="send" type="button">${F.editId?'บันทึกการแก้ไข':'ส่งรายงาน'}</button><button class="btn ghost" id="reset" type="button">ล้างฟอร์ม</button></div>`;
   host.innerHTML=h;
   const bind=(id,k)=>{const el=$(id);if(el)el.addEventListener('input',()=>F[k]=el.value)};
-  bind('#fWard','ward');bind('#fHn','hn');bind('#fDetail','detail');bind('#fFix','fix');bind('#fDate','d');
+  bind('#fHn','hn');bind('#fDetail','detail');bind('#fFix','fix');bind('#fDate','d');
   drawSubs();
   const cl=$('#cLvl');if(cl)cl.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;F.level=F.level===b.dataset.v?'':b.dataset.v;$$('#cLvl .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===F.level));$('#lvlHint').textContent=lvlText()};
-  if($('#hDoc'))combo($('#hDoc'),{id:'cmDoc',items:()=>S.lists.doctors.map(label=>({label})),value:F.doctor,onPick:it=>F.doctor=it?it.label:'',onAdd:t=>{S.lists.doctors.push(t);save();return{label:t}},placeholder:'พิมพ์ชื่อแพทย์เพื่อค้นหา'});
+  if($('#hWard'))combo($('#hWard'),{id:'cmWard',items:()=>(isIPD(F.unit)?S.lists.wards:S.lists.depts).map(label=>({label})),value:F.ward,onPick:it=>F.ward=it?it.label:'',placeholder:'พิมพ์ค้นหาแผนก แล้วเลือกจากรายการ'});
+  if($('#hDoc'))combo($('#hDoc'),{id:'cmDoc',items:()=>S.lists.doctors.map(label=>({label})),value:F.doctor,onPick:it=>F.doctor=it?it.label:'',placeholder:'พิมพ์ชื่อแพทย์เพื่อค้นหา'});
   const actList=()=>F.arole==='เภสัชกร'?S.lists.pharmacists:S.lists.assistants;
   const ca=$('#cARole');if(ca)ca.onclick=e=>{const b=e.target.closest('.chip');if(!b||F.arole===b.dataset.v)return;F.arole=b.dataset.v;F.actor=null;drawDyn()};
   if($('#hAct'))combo($('#hAct'),{id:'cmAct',items:()=>actList().map(label=>({label,tag:F.arole})),value:F.actor&&F.actor.label,onPick:it=>F.actor=it,placeholder:'พิมพ์ชื่อผู้กระทำ error'});
   if($('#hCat'))combo($('#hCat'),{id:'cmCat',items:()=>[...S.lists.assistants.map(label=>({label,tag:'ผู้ช่วยเภสัชกร'})),...S.lists.pharmacists.map(label=>({label,tag:'เภสัชกร'}))],value:F.catcher&&F.catcher.label,onPick:it=>F.catcher=it,placeholder:'พิมพ์ชื่อผู้ดักได้ (ถ้ามี)'});
   const cr=$('#cRRole');if(cr)cr.onclick=e=>{const b=e.target.closest('.chip');if(!b||F.rrole===b.dataset.v)return;F.rrole=b.dataset.v;F.reporter=null;S.me.rrole=F.rrole;S.me.reporter='';save();drawDyn()};
   const repList=()=>F.rrole==='เภสัชกร'?S.lists.pharmacists:S.lists.assistants;
-  if($('#hRep'))combo($('#hRep'),{id:'cmRep',items:()=>repList().map(label=>({label,tag:F.rrole})),value:F.reporter&&F.reporter.label,onPick:it=>{F.reporter=it;if(it){S.me.reporter=it.label;S.me.rrole=F.rrole;save()}},onAdd:t=>{repList().push(t);save();return{label:t,tag:F.rrole}},placeholder:'พิมพ์ชื่อของคุณ'});
+  if($('#hRep'))combo($('#hRep'),{id:'cmRep',items:()=>repList().map(label=>({label,tag:F.rrole})),value:F.reporter&&F.reporter.label,onPick:it=>{F.reporter=it;if(it){S.me.reporter=it.label;S.me.rrole=F.rrole;save()}},placeholder:'พิมพ์ชื่อของคุณ'});
   drawThumbs();
   const onPick=fp=>()=>{const files=[...fp.files];fp.value='';const th=$('#thumbs');if(th)th.insertAdjacentHTML('beforeend','<div class="thumb" id="thWait" style="display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)">กำลังประมวลผลรูป...</div>');
     window._photoJob=(window._photoJob||Promise.resolve()).then(async()=>{for(const f of files){try{const b=await shrink(f);F.photos.push({id:uid(),blob:b,url:URL.createObjectURL(b)})}catch(e){toast('อ่านรูปไม่ได้ ('+(f.name||'รูป')+') ลองถ่ายหรือเลือกใหม่')}}drawThumbs()})};
@@ -1053,7 +1056,7 @@ async function makePptx(){
 
 /* ============ SETTINGS ============ */
 let SUBTAB='assistants';
-const LISTS=[['assistants','ผู้ช่วยเภสัชกร'],['pharmacists','เภสัชกร'],['doctors','แพทย์'],['subs','ชนิดความผิดพลาด']];
+const LISTS=[['assistants','ผู้ช่วยเภสัชกร'],['pharmacists','เภสัชกร'],['doctors','แพทย์'],['wards','Ward (IPD)'],['depts','แผนก (OPD)'],['subs','ชนิดความผิดพลาด']];
 function viewSettings(){
   $('#main').innerHTML=`<div class="card" style="max-width:720px;margin-inline:auto"><h2>จัดการรายชื่อ</h2><p class="sub">เพิ่ม แก้ไข ลบ รายการที่ใช้ในฟอร์ม การแก้ชื่อไม่เปลี่ยนรายงานที่บันทึกไว้แล้ว</p>
    <div class="subtabs" id="sub">${LISTS.map(([k,n])=>`<button class="chip" data-k="${k}" aria-pressed="${SUBTAB===k}">${n}</button>`).join('')}</div><div id="ed"></div></div>`;
