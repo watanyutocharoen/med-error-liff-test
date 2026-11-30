@@ -479,7 +479,7 @@ function viewReport(){
     <div class="types" id="cType">${ETYPES.map(e=>`<button type="button" class="chip type" style="--c:var(--c-${e.k})" data-v="${e.k}" aria-pressed="${F.etype===e.k}"><span class="code">${e.code}</span><span><b>${e.en}</b><small>${esc(e.th)}</small></span></button>`).join('')}</div>
     <div id="dyn"></div></div>`;
   bindDemo();
-  $('#cUnit').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const old=F.etype&&subKey(F.etype,F.unit);F.unit=b.dataset.v;S.me.unit=F.unit;save();$$('#cUnit .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));if(F.etype&&subKey(F.etype,F.unit)!==old){F.sub='';F.sg='';F.ward='';drawDyn()}};
+  $('#cUnit').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const old=F.etype&&subKey(F.etype,F.unit);F.unit=b.dataset.v;S.me.unit=F.unit;save();$$('#cUnit .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));if(F.etype&&subKey(F.etype,F.unit)!==old){F.sub='';F.sg='';drawDyn()}};
   $('#cType').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;if(F.etype!==b.dataset.v){F.etype=b.dataset.v;F.sub='';F.sg='';$$('#cType .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('#cUnit .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===F.unit));drawDyn()}};
   drawDyn();
 }
@@ -487,7 +487,7 @@ function drawDyn(){
   const host=$('#dyn');if(!F.etype){host.innerHTML='<p class="hint" style="margin-top:18px">เลือกประเภท error เพื่อเริ่มกรอก</p>';return}
   const et=ET[F.etype],fs=et.fields;let h=(F.editId?'<div class="card" style="background:#fff4e5;border:1px solid #f0b866;padding:10px 12px;margin:12px 0">✏️ กำลังแก้ไขรายงานที่บันทึกไว้ <button type="button" class="btn ghost sm" id="cancelEdit">ยกเลิกการแก้ไข</button></div>':'')+'<div class="step"><span class="n">3</span>รายละเอียด</div>';
   fs.forEach(f=>{const mark=h.length;const need=f.endsWith('!');const k=f.replace('!','');
-    if(k==='ward')h+=`<label class="f" for="cmWard">แผนกที่เกิด error <span class="req">*</span><small>${isIPD(F.unit)?'Ward (IPD)':'แผนก (OPD)'} · พิมพ์ค้นหาแล้วเลือก</small></label><div id="hWard"></div>`;
+    if(k==='ward')h+=`<label class="f" for="cmWard">แผนกที่เกิด error <span class="req">*</span><small>Ward (IPD) / แผนก (OPD) · พิมพ์ค้นหาแล้วเลือก</small></label><div id="hWard"></div>`;
     if(k==='sub')h+=`<label class="f">ชนิดความผิดพลาด <span class="req">*</span></label><div id="subBox"></div>`;
     if(k==='hn')h+=`<label class="f" for="fHn">HN <span class="req">*</span></label><input type="text" id="fHn" class="mono" inputmode="numeric" value="${esc(F.hn)}" placeholder="HN ผู้ป่วย">`;
     if(k==='doctor')h+=`<label class="f" for="cmDoc">แพทย์ผู้สั่งยา <span class="req">*</span></label><div id="hDoc"></div>`;
@@ -506,7 +506,7 @@ function drawDyn(){
   bind('#fHn','hn');bind('#fDetail','detail');bind('#fFix','fix');bind('#fDate','d');
   drawSubs();
   const cl=$('#cLvl');if(cl)cl.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;F.level=F.level===b.dataset.v?'':b.dataset.v;$$('#cLvl .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===F.level));$('#lvlHint').textContent=lvlText()};
-  if($('#hWard'))combo($('#hWard'),{id:'cmWard',items:()=>(isIPD(F.unit)?S.lists.wards:S.lists.depts).map(label=>({label})),value:F.ward,onPick:it=>F.ward=it?it.label:'',placeholder:'พิมพ์ค้นหาแผนก แล้วเลือกจากรายการ'});
+  if($('#hWard'))combo($('#hWard'),{id:'cmWard',items:()=>{const w=S.lists.wards.map(label=>({label,tag:'Ward IPD'})),d=S.lists.depts.map(label=>({label,tag:'แผนก OPD'}));return isIPD(F.unit)?[...w,...d]:[...d,...w]},value:F.ward,onPick:it=>F.ward=it?it.label:'',placeholder:'พิมพ์ค้นหาแผนก แล้วเลือกจากรายการ'});
   if($('#hDoc'))combo($('#hDoc'),{id:'cmDoc',items:()=>S.lists.doctors.map(label=>({label})),value:F.doctor,onPick:it=>F.doctor=it?it.label:'',placeholder:'พิมพ์ชื่อแพทย์เพื่อค้นหา'});
   const actList=()=>F.arole==='เภสัชกร'?S.lists.pharmacists:S.lists.assistants;
   const ca=$('#cARole');if(ca)ca.onclick=e=>{const b=e.target.closest('.chip');if(!b||F.arole===b.dataset.v)return;F.arole=b.dataset.v;F.actor=null;drawDyn()};
