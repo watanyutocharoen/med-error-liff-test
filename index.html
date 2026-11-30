@@ -948,8 +948,79 @@ async function makePptx(){
     s.addShape(X.ShapeType.rect,{x:7.05,y:y+.1,w:.06,h:.46,fill:{color:TC[e.k]},line:{color:TC[e.k]}});
     s.addText([{text:e.en.replace(/ error$/i,''),options:{bold:true,color:INK,fontSize:10.5,breakLine:true}},{text:`IPD ${t.ipd} · OPD ${t.opd}`,options:{color:MUTED,fontSize:9}}],{x:7.2,y,w:1.6,h:.66,fontFace:FONT,margin:0,valign:'middle'});
     s.addText(String(t.total),{x:8.75,y,w:.7,h:.66,fontFace:FONT,fontSize:20,bold:true,color:TC[e.k],align:'right',valign:'middle',margin:0})});
-  /* ---- 3. รายประเภท: ชนิดความผิดพลาด IPD vs OPD ---- */
-  ETYPES.forEach(e=>{const t=sm.types[e.k];if(!t.total)return;
+  /* ---- 3. รายประเภท: กราฟของประเภทนั้น → รูป IPD → รูป OPD ---- */
+  const PH=await prefetchPhotos(rs.flatMap(r=>r.photos||[]));_prog('กำลังจัดสไลด์...');
+  /* หัวสไลด์แบบกะทัดรัด สำหรับหน้ารูป (ให้รูปใหญ่ที่สุด) */
+  const frameC=(s,title,sub,color)=>{pageNo++;s.background={color:'FFFFFF'};
+    s.addShape(X.ShapeType.rect,{x:0,y:0,w:W,h:.06,fill:{color},line:{color}});
+    s.addShape(X.ShapeType.rect,{x:.3,y:.17,w:.07,h:.36,fill:{color},line:{color}});
+    s.addText([{text:title,options:{bold:true,color:INK,fontSize:title.length>40?13:15}},{text:'   '+sub,options:{color:MUTED,fontSize:9}}],{x:.45,y:.14,w:8.7,h:.42,fontFace:FONT,margin:0,valign:'middle',fit:'shrink'});
+    if(logoData)s.addImage({data:logoData,x:W-.62,y:.12,w:.36,h:.34});
+    s.addText(String(pageNo),{x:W-.6,y:H-.26,w:.35,h:.2,fontFace:FONT,fontSize:7,color:MUTED,align:'right',margin:0});
+  };
+  /* ประมาณความสูงข้อความ / เลือกขนาดตัวอักษรให้พอดีกล่อง (ไม่ตัดทิ้ง) */
+  const needH=(t,w,f)=>{const cpl=Math.max(6,Math.floor(w*72/(f*.56)));return String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length*1.08/cpl)),0)*f*1.42/72/.94};
+  const fitFont=(t,w,h,mx,mn)=>{for(let f=mx;f>=mn;f-=.5){if(needH(t,w,f)<=h)return f}return mn};
+  const whoLine=r=>r.etype==='pres'?(r.doctor?'แพทย์: '+r.doctor:'แพทย์: -'):(r.etype==='trans'||r.etype==='admin')?('แผนก: '+(r.ward||'-')):'';
+  /* การ์ดรูป 1 ใบ: เลือกเองว่าวางรูปด้านบน หรือรูปซ้าย-ข้อความขวา แบบไหนได้รูปใหญ่กว่า */
+  const card=async(sl,b,r,e,cx,cy,cw,chh,big)=>{
+    const pd=.05,det=[(r.detail||'').trim(),r.fix?'การแก้ไข: '+r.fix.trim():''].filter(Boolean).join('\n')||'—';
+    const who=whoLine(r),hf=big?9:7.5,lh=hf*1.55/72,headH=lh*(who?2:1)+.06,prefF=big?10:8,minF=big?7.5:6.5;
+    const [iw,ihh]=b?await dims(b):[4,3],ar=iw/ihh;
+    // แบบ A: รูปบน
+    const twA=cw-.16,ihA=Math.max(chh*.45,Math.min(chh-.45,chh-pd-headH-needH(det,twA,prefF)-.08));
+    const kA=Math.min((cw-pd*2)/iw,ihA/ihh),areaA=iw*kA*ihh*kA;
+    // แบบ B: รูปซ้าย ข้อความขวา
+    const ihB=chh-pd*2,iwB=Math.min(ihB*ar,cw*.64),twB=cw-iwB-pd*2-.12;
+    const okB=twB>=1.05&&needH(det,twB,minF)+headH+(r.hn?lh:0)<=chh-.12;
+    const kB=Math.min(iwB/iw,ihB/ihh),areaB=okB&&b?iw*kB*ihh*kB:0;
+    sl.addShape(X.ShapeType.roundRect,{x:cx,y:cy,w:cw,h:chh,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.04});
+    let tx,tw,ty,bottom=cy+chh-.06;
+    if(areaB>areaA*1.08){
+      const w=iw*kB,h=ihh*kB;
+      sl.addShape(X.ShapeType.rect,{x:cx+pd,y:cy+pd,w:iwB,h:ihB,fill:{color:SOFT},line:{color:SOFT}});
+      sl.addImage({data:await toData(b),x:cx+pd+(iwB-w)/2,y:cy+pd+(ihB-h)/2,w,h});
+      tx=cx+pd+iwB+.1;tw=twB;ty=cy+.1;
+    }else if(!b){
+      const ph0=Math.min(ihA,chh*.38);
+      sl.addShape(X.ShapeType.rect,{x:cx+pd,y:cy+pd,w:cw-pd*2,h:ph0,fill:{color:SOFT},line:{color:LINE,width:.75,dashType:'dash'}});
+      sl.addText('ไม่มีรูป',{x:cx+pd,y:cy+pd,w:cw-pd*2,h:ph0,fontFace:FONT,fontSize:big?14:10,color:'A3A8C3',align:'center',valign:'middle',margin:0});
+      tx=cx+.08;tw=twA;ty=cy+pd+ph0+.06;
+    }else{
+      const w=iw*kA,h=ihh*kA;
+      sl.addShape(X.ShapeType.rect,{x:cx+pd,y:cy+pd,w:cw-pd*2,h:ihA,fill:{color:SOFT},line:{color:SOFT}});
+      sl.addImage({data:await toData(b),x:cx+pd+(cw-pd*2-w)/2,y:cy+pd+(ihA-h)/2,w,h});
+      tx=cx+.08;tw=twA;ty=cy+pd+ihA+.06;
+    }
+    const uc=isIPD(r.unit)?IPD:OPD,bw=Math.max(.32,r.unit.length*hf*.62/72+.12);
+    sl.addShape(X.ShapeType.roundRect,{x:tx,y:ty+.01,w:bw,h:lh-.03,fill:{color:uc},line:{color:uc},rectRadius:.03});
+    sl.addText(r.unit,{x:tx,y:ty+.01,w:bw,h:lh-.03,fontFace:FONT,fontSize:hf-.5,bold:true,color:'FFFFFF',align:'center',valign:'middle',margin:0});
+    const narrow=tw<2;const dl=fmtDate(r.d)+(r.hn&&!narrow?'  ·  HN '+r.hn:'');
+    sl.addText(dl,{x:tx+bw+.06,y:ty,w:tw-bw-.06,h:lh,fontFace:FONT,fontSize:fitFont(dl,tw-bw-.06,lh,hf,5.5),color:MUTED,margin:0,valign:'middle'});ty+=lh;
+    if(narrow&&r.hn){sl.addText('HN '+r.hn,{x:tx,y:ty,w:tw,h:lh,fontFace:FONT,fontSize:hf,color:MUTED,margin:0,valign:'middle'});ty+=lh}
+    if(who){sl.addText(who,{x:tx,y:ty,w:tw,h:lh,fontFace:FONT,fontSize:fitFont(who,tw,lh,hf,5.5),bold:true,color:TC[e.k],margin:0,valign:'top'});ty+=lh}
+    ty+=.03;const bh=bottom-ty;
+    sl.addText(det,{x:tx,y:ty,w:tw,h:bh,fontFace:FONT,fontSize:fitFont(det,tw,bh,big?12:9.5,5.5),color:'3A3F5C',margin:0,valign:'top'});
+  };
+  const photosFor=async(e,gname,gfn)=>{
+    const er=rs.filter(r=>r.etype===e.k&&gfn(r)).sort((a,b)=>(a.sub||'').localeCompare(b.sub||'')||a.d.localeCompare(b.d));if(!er.length)return;
+    const bySub={};er.forEach(r=>(bySub[r.sub||'-']=bySub[r.sub||'-']||[]).push(r));
+    for(const [sub,sr] of Object.entries(bySub)){
+      const items=[];for(const r of sr){const bs=(r.photos||[]).map(id=>PH.get(id)).filter(Boolean);if(bs.length)bs.forEach(b=>items.push({b,r}));else items.push({b:null,r})}
+      if(!items.length)continue;
+      const nCase=sr.length,PER=3,pages=Math.ceil(items.length/PER);
+      for(let pg=0;pg<pages;pg++){
+        const sl=X.addSlide();
+        frameC(sl,`${e.en.replace(/ error$/i,'')} · ${gname} · ${sub.replace(/^\[[^\]]+\]\s*/,'')}`,`${/^\[/.test(sub)?'กลุ่ม '+sub.match(/^\[([^\]]+)\]/)[1]+' · ':''}${nCase} เคส`+(pages>1?` · หน้า ${pg+1}/${pages}`:''),TC[e.k]);
+        const chunk=items.slice(pg*PER,pg*PER+PER),n=chunk.length,big=true,cols=n,gx=.12,gy=.1;
+        const AX=.2,AY=.64,AW=W-.4,AH=H-AY-.28;
+        const cw=n===1?Math.min(7.4,AW):(AW-gx*(cols-1))/cols,chh=AH;
+        const x0=AX+(AW-(cw*cols+gx*(cols-1)))/2;
+        for(let i=0;i<n;i++){const {b,r}=chunk[i];await card(sl,b,r,e,x0+(i%cols)*(cw+gx),AY+Math.floor(i/cols)*(chh+gy),cw,chh,big)}
+      }
+    }
+  };
+  for(const e of ETYPES){const t=sm.types[e.k];if(!t.total)continue;
     s=X.addSlide();frame(s,e.en,`${e.th} · รวม ${t.total} ครั้ง`,TC[e.k]);
     const c={};t.rows.forEach(r=>{const k=r.sub||'-';c[k]=c[k]||{i:0,o:0,n:0};c[k][isIPD(r.unit)?'i':'o']++;c[k].n++});
     const top=Object.entries(c).sort((a,b)=>b[1].n-a[1].n).slice(0,8);
@@ -963,63 +1034,8 @@ async function makePptx(){
       s.addShape(X.ShapeType.roundRect,{x:7.85,y:y+.12,w:1.3,h:.16,fill:{color:'E8EAF3'},line:{color:'E8EAF3'},rectRadius:.08});
       if(n)s.addShape(X.ShapeType.roundRect,{x:7.85,y:y+.12,w:Math.max(.16,1.3*n/mx),h:.16,fill:{color:isIPD(u)?IPD:OPD},line:{color:isIPD(u)?IPD:OPD},rectRadius:.08});
       s.addText(String(n),{x:9.18,y,w:.4,h:.4,fontFace:FONT,fontSize:11,bold:true,color:INK,align:'right',margin:0,valign:'middle'})});
-  });
-  /* ---- 4. รูปและคำบรรยาย แยก IPD / OPD และแยกหัวข้อตามประเภท ---- */
-  const divider=(title,sub,color)=>{const d=X.addSlide();pageNo++;d.background={color};
-    d.addShape(X.ShapeType.rect,{x:0,y:H-.12,w:W,h:.12,fill:{color:RED},line:{color:RED}});
-    d.addText(title,{x:.8,y:1.8,w:8.4,h:1,fontFace:FONT,fontSize:40,bold:true,color:'FFFFFF',margin:0});
-    d.addText(sub,{x:.8,y:2.85,w:8.4,h:.5,fontFace:FONT,fontSize:16,color:'E6E8FF',margin:0})};
-  const PH=await prefetchPhotos(rs.flatMap(r=>r.photos||[]));_prog('กำลังจัดสไลด์...');
-  /* หัวสไลด์แบบกะทัดรัด สำหรับหน้ารูป (ให้รูปใหญ่ที่สุด) */
-  const frameC=(s,title,sub,color)=>{pageNo++;s.background={color:'FFFFFF'};
-    s.addShape(X.ShapeType.rect,{x:0,y:0,w:W,h:.06,fill:{color},line:{color}});
-    s.addShape(X.ShapeType.rect,{x:.3,y:.17,w:.07,h:.36,fill:{color},line:{color}});
-    s.addText([{text:title,options:{bold:true,color:INK,fontSize:title.length>40?13:15}},{text:'   '+sub,options:{color:MUTED,fontSize:9}}],{x:.45,y:.14,w:8.7,h:.42,fontFace:FONT,margin:0,valign:'middle',fit:'shrink'});
-    if(logoData)s.addImage({data:logoData,x:W-.62,y:.12,w:.36,h:.34});
-    s.addText(String(pageNo),{x:W-.6,y:H-.26,w:.35,h:.2,fontFace:FONT,fontSize:7,color:MUTED,align:'right',margin:0});
-  };
-  /* เลือกขนาดตัวอักษรให้ข้อความทั้งหมดพอดีกล่อง (ไม่ตัดทิ้ง) */
-  const needH=(t,w,f)=>{const cpl=Math.max(6,Math.floor(w*72/(f*.56)));return String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length*1.08/cpl)),0)*f*1.42/72/.94};
-  const fitFont=(t,w,h,mx,mn)=>{for(let f=mx;f>=mn;f-=.5){const cpl=Math.max(6,Math.floor(w*72/(f*.56)));const lines=String(t).split('\n').reduce((a,p)=>a+Math.max(1,Math.ceil(p.length*1.08/cpl)),0);if(lines*f*1.42/72<=h*.94)return f}return mn};
-  const whoLine=r=>r.etype==='pres'?(r.doctor?'แพทย์: '+r.doctor:'แพทย์: -'):(r.etype==='trans'||r.etype==='admin')?('แผนก: '+(r.ward||'-')):'';
-  for(const [gname,gfn,gcol] of [['IPD',r=>isIPD(r.unit),IPD],['OPD',r=>!isIPD(r.unit),OPD]]){
-    const gr=rs.filter(gfn).filter(r=>r.photos&&r.photos.length);if(!gr.length)continue;
-    divider('รูปประกอบ · '+gname,gname==='IPD'?'หอผู้ป่วยใน (M4)':'ผู้ป่วยนอก (M1 · M2 · ปกส.)',gcol);
-    for(const e of ETYPES){
-      const er=gr.filter(r=>r.etype===e.k).sort((a,b)=>(a.sub||'').localeCompare(b.sub||'')||a.d.localeCompare(b.d));if(!er.length)continue;
-      const bySub={};er.forEach(r=>(bySub[r.sub||'-']=bySub[r.sub||'-']||[]).push(r));
-      for(const [sub,sr] of Object.entries(bySub)){
-      const items=[];for(const r of sr)for(const id of r.photos){const b=PH.get(id);if(b)items.push({b,r})}
-      if(!items.length)continue;
-      const PER=6,pages=Math.ceil(items.length/PER);
-      for(let pg=0;pg<pages;pg++){
-        const sl=X.addSlide();
-        frameC(sl,`${gname} · ${sub.replace(/^\[[^\]]+\]\s*/,'')}`,`${e.en}${/^\[/.test(sub)?' · กลุ่ม '+sub.match(/^\[([^\]]+)\]/)[1]:''} · ${items.length} รูป`+(pages>1?` · หน้า ${pg+1}/${pages}`:''),TC[e.k]);
-        const chunk=items.slice(pg*PER,pg*PER+PER),n=chunk.length,big=n<=3,cols=big?n:3,rows=big?1:2,gx=.12,gy=.1;
-        const AX=.25,AY=.66,AW=W-.5,AH=H-AY-.3;
-        const cw=big?Math.min(n===1?6.2:4.65,(AW-gx*(cols-1))/cols):(AW-gx*2)/3,chh=big?AH:(AH-gy)/2;
-        const capH=big?1.3:.95,x0=AX+(AW-(cw*cols+gx*(cols-1)))/2;
-        for(let i=0;i<n;i++){
-          const {b,r}=chunk[i],cx=x0+(i%cols)*(cw+gx),cy=AY+Math.floor(i/cols)*(chh+gy),pd=.04;
-          const det=[(r.detail||'').trim(),r.fix?'การแก้ไข: '+r.fix.trim():''].filter(Boolean).join('\n')||'—';
-          const hfx=big?9:7,headH=hfx*1.5/72*(whoLine(r)?2:1)+.07,minF=big?8:6.5;
-          const ih=Math.max(chh*.42,Math.min(chh-capH-.08,chh-pd-headH-needH(det,cw-.16,minF)-.06));
-          sl.addShape(X.ShapeType.roundRect,{x:cx,y:cy,w:cw,h:chh,fill:{color:'FFFFFF'},line:{color:LINE,width:.75},rectRadius:.04});
-          sl.addShape(X.ShapeType.rect,{x:cx+pd,y:cy+pd,w:cw-pd*2,h:ih,fill:{color:SOFT},line:{color:SOFT}});
-          const [iw,ihh]=await dims(b),k=Math.min((cw-pd*2)/iw,ih/ihh),w=iw*k,h=ihh*k;
-          sl.addImage({data:await toData(b),x:cx+pd+(cw-pd*2-w)/2,y:cy+pd+(ih-h)/2,w,h});
-          const tx=cx+.08,tw=cw-.16;let ty=cy+pd+ih+.05;
-          const hf=big?9:7,lh=hf*1.5/72;
-          sl.addText([{text:' '+r.unit+' ',options:{bold:true,color:'FFFFFF',highlight:isIPD(r.unit)?IPD:OPD}},{text:'  '+fmtDate(r.d)+(r.hn?'  ·  HN '+r.hn:''),options:{color:MUTED}}],{x:tx,y:ty,w:tw,h:lh,fontFace:FONT,fontSize:hf,margin:0,valign:'top'});ty+=lh;
-          const who=whoLine(r);
-          if(who){const wf=fitFont(who,tw,lh,hf,5.5);sl.addText(who,{x:tx,y:ty,w:tw,h:lh,fontFace:FONT,fontSize:wf,bold:true,color:TC[e.k],margin:0,valign:'top'});ty+=lh}
-          ty+=.02;
-          const bh=cy+chh-ty-.05,bf=fitFont(det,tw,bh,big?11:8.5,5.5);
-          sl.addText(det,{x:tx,y:ty,w:tw,h:bh,fontFace:FONT,fontSize:bf,color:'3A3F5C',margin:0,valign:'top'});
-        }
-      }
-      }
-    }
+    await photosFor(e,'IPD',r=>isIPD(r.unit));
+    await photosFor(e,'OPD',r=>!isIPD(r.unit));
   }
   /* ---- 5. ระดับ C ขึ้นไป ---- */
   const cd=rs.filter(r=>'CDEFGHI'.includes(r.level||'-'));
