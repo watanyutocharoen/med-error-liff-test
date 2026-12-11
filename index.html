@@ -732,14 +732,18 @@ async function showIR(r){
   +'<div class="sub" style="font-size:12px;margin-bottom:6px">URL ระบบ IR: <span id="irBaseShow"></span> · <a href="#" id="irBaseEdit">เปลี่ยน</a></div>'
   +'<details><summary style="cursor:pointer;font-size:12px;color:#6b7086">สคริปต์ (สำหรับคอม)</summary>'
   +'<textarea id="irS" readonly style="width:100%;height:90px;font-family:monospace;font-size:11px"></textarea></details>'
-  +'<div class="actions"><button class="btn primary" id="irOpen">เปิดหน้า IR</button><button class="btn" id="irCopy">คัดลอกสคริปต์</button><button class="btn" id="irDone">✓ เขียน IR แล้ว</button><button class="btn" id="irClose">ปิด</button></div></div></div>';
+  +'<div class="actions"><button class="btn primary" id="irOpen">เปิดหน้า IR</button><button class="btn" id="irCopyLink" style="display:none">คัดลอกลิงก์ (ไปวางใน Safari)</button><button class="btn" id="irCopy">คัดลอกสคริปต์</button><button class="btn" id="irDone">✓ เขียน IR แล้ว</button><button class="btn" id="irClose">ปิด</button></div></div></div>';
  $('#irS').value=script;
  if(!REMOTE){const e=$('#irJob');if(e)e.textContent='โหมดทดลอง: บุ๊กมาร์กใช้ได้เมื่อเชื่อมชีทจริง';}
  const irBase=()=>{try{return localStorage.getItem('irBase')||'http://202.183.201.50:8088'}catch(e){return 'http://202.183.201.50:8088'}};
  $('#irBaseShow').textContent=irBase();
  $('#irCopy').onclick=async()=>{try{await navigator.clipboard.writeText(script);toast('คัดลอกสคริปต์แล้ว');}catch(e){$('#irS').select();document.execCommand('copy');toast('คัดลอกแล้ว');}};
  $('#irBaseEdit').onclick=(e)=>{e.preventDefault();const v=prompt('URL ฐานของระบบ IR (เช่น http://202.183.201.50:8088 หรือ http://10.103.254.37:8088)',irBase());if(v){try{localStorage.setItem('irBase',v.trim().replace(/\/$/,''))}catch(e){}$('#irBaseShow').textContent=irBase();}};
+ const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(isIOS){$('#irOpen').textContent='เปิดหน้า IR ใน Safari';const cl=$('#irCopyLink');if(cl)cl.style.display='';}
+ $('#irCopyLink').onclick=async()=>{const u=irBase()+'/write-report';try{await navigator.clipboard.writeText(u);toast('คัดลอกลิงก์แล้ว — เปิด Safari แล้ววางในแถบที่อยู่')}catch(e){prompt('คัดลอกลิงก์นี้ไปวางใน Safari',u)}};
  $('#irOpen').onclick=()=>{try{navigator.clipboard.writeText(script).catch(()=>{})}catch(e){}const u=irBase()+'/write-report';
+  if(isIOS){location.href='x-safari-'+u;toast('ถ้า Safari ไม่เปิด กด คัดลอกลิงก์ แล้วไปวางใน Safari');return;}
   if(liffOK&&liff.isInClient()){try{liff.openWindow({url:u,external:true})}catch(e){location.href=u}}else window.open(u,'_blank');
   toast(jobOK===false?'เตรียมงานไม่สำเร็จ ใช้วิธีวางสคริปต์แทน':'เปิดหน้า IR แล้ว — แตะบุ๊กมาร์ก กรอก IR');};
  const c=()=>{L.innerHTML='';};$('#irClose').onclick=c;$('#mir0').onclick=e=>{if(e.target.id==='mir0')c();};
@@ -817,7 +821,7 @@ function irGuideHTML(){
      +'</div>'
      +'<div style="font-weight:700;margin:16px 0 10px">⚡ ใช้งานทุกครั้ง</div>'
      +'<div style="'+row+'">'
-     +card(1,U1,'กด “เปิดหน้า IR”','ในแท็บนี้กด “สร้าง IR” ที่เคส แล้วกด “เปิดหน้า IR” จะเปิดใน Safari (ล็อกอินถ้าถาม)')
+     +card(1,U1,'กด “เปิดหน้า IR”','กด “สร้าง IR” ที่เคส แล้วกด “เปิดหน้า IR ใน Safari” (iOS 17 ขึ้นไป) · ถ้าไม่เปิด กด “คัดลอกลิงก์” แล้ววางในแถบที่อยู่ของ Safari')
      +card(2,IU2,'กด 📖 แล้วแตะ กรอก IR','อยู่หน้า write-report แล้ว กดรูปหนังสือที่แถบล่าง แตะ <b>กรอก IR</b>')
      +card(3,U3,'กดตกลง → ตรวจ → บันทึก','ระบบถามว่าใช่เคสนี้ไหม กดตกลง ฟอร์มกรอกให้เอง เหลือตรวจแล้วกดบันทึก')
      +'</div>';
